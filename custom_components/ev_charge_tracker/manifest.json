@@ -1,0 +1,21 @@
+{
+  "domain": "ev_charge_tracker",
+  "name": "Suivi de recharge VE",
+  "after_dependencies": [
+    "recorder"
+  ],
+  "codeowners": [
+    "@JVmaisGpeur"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "http",
+    "frontend"
+  ],
+  "documentation": "https://github.com/JVmaisGpeur/ha-ev-charge-tracker",
+  "integration_type": "device",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/JVmaisGpeur/ha-ev-charge-tracker/issues",
+  "requirements": [],
+  "version": "1.3.0"
+}

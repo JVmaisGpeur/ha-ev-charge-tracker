@@ -1,0 +1,23 @@
+set_end_time:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          filter:
+            integration: ev_charge_tracker
+            domain: binary_sensor
+    end_time:
+      required: true
+      example: "06:30"
+      selector:
+        time:
+cancel_end_time:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          filter:
+            integration: ev_charge_tracker
+            domain: binary_sensor

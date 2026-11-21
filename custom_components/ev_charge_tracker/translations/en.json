@@ -1,0 +1,184 @@
+{
+  "title": "EV charge tracker",
+  "config": {
+    "step": {
+      "user": {
+        "title": "EV charge tracker",
+        "description": "Pick the sensors used to track the vehicle's charging.",
+        "data": {
+          "name": "Vehicle name",
+          "image": "Vehicle photo",
+          "plug_power": "Plug power",
+          "plug_energy": "Plug cumulative energy",
+          "plug_switch": "Plug switch (optional)",
+          "grid_power": "Grid power",
+          "grid_invert": "Invert grid sign",
+          "solar_power": "Solar power (optional)",
+          "solar_invert": "Invert solar sign",
+          "battery_power": "Battery power (optional)",
+          "battery_invert": "Invert battery sign",
+          "price_entity": "Current kWh price",
+          "threshold": "Charging detection threshold",
+          "delay_on": "Delay before charge start",
+          "delay_off": "Delay before charge end"
+        },
+        "data_description": {
+          "name": "Also used as entity prefix (“Zoe” gives sensor.zoe_session_energie). The prefix cannot be changed later; the display name can.",
+          "image": "Pick or upload a photo (cut-out PNG recommended). Empty = default image.",
+          "plug_power": "Power sensor (W or kW) of the charging plug.",
+          "plug_energy": "Cumulative energy meter of the plug (Wh or kWh).",
+          "plug_switch": "Lets the card switch the plug on/off.",
+          "grid_power": "Positive when importing from the grid; otherwise tick “Invert”.",
+          "solar_power": "Positive while producing; otherwise tick “Invert”.",
+          "battery_power": "Positive while discharging; otherwise tick “Invert”.",
+          "price_entity": "Entity giving the current price per kWh, in your currency (e.g. input_number.electricity_price).",
+          "threshold": "Above this power the plug is considered charging.",
+          "delay_on": "Time above threshold before a session starts.",
+          "delay_off": "Time below threshold before the session ends."
+        }
+      }
+    },
+    "error": {
+      "invalid_name": "Invalid name"
+    },
+    "abort": {
+      "already_configured": "This vehicle is already configured"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Vehicle, sensors and settings",
+        "data": {
+          "display_name": "Display name",
+          "image": "Vehicle photo",
+          "plug_power": "Plug power",
+          "plug_energy": "Plug cumulative energy",
+          "plug_switch": "Plug switch (optional)",
+          "grid_power": "Grid power",
+          "grid_invert": "Invert grid sign",
+          "solar_power": "Solar power (optional)",
+          "solar_invert": "Invert solar sign",
+          "battery_power": "Battery power (optional)",
+          "battery_invert": "Invert battery sign",
+          "price_entity": "Current kWh price",
+          "threshold": "Charging detection threshold",
+          "delay_on": "Delay before charge start",
+          "delay_off": "Delay before charge end"
+        },
+        "data_description": {
+          "display_name": "Vehicle name shown on the card and in Home Assistant (can be changed anytime).",
+          "image": "Pick or upload a photo (cut-out PNG recommended). Empty = default image.",
+          "plug_power": "Power sensor (W or kW) of the charging plug.",
+          "plug_energy": "Cumulative energy meter of the plug (Wh or kWh).",
+          "plug_switch": "Lets the card switch the plug on/off.",
+          "grid_power": "Positive when importing from the grid; otherwise tick “Invert”.",
+          "solar_power": "Positive while producing; otherwise tick “Invert”.",
+          "battery_power": "Positive while discharging; otherwise tick “Invert”.",
+          "price_entity": "Entity giving the current price per kWh, in your currency (e.g. input_number.electricity_price).",
+          "threshold": "Above this power the plug is considered charging.",
+          "delay_on": "Time above threshold before a session starts.",
+          "delay_off": "Time below threshold before the session ends."
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "en_charge": {
+        "name": "Charging"
+      }
+    },
+    "sensor": {
+      "source_reseau": {
+        "name": "Grid source"
+      },
+      "source_solaire": {
+        "name": "Solar source"
+      },
+      "source_batterie": {
+        "name": "Battery source"
+      },
+      "p_reseau": {
+        "name": "Grid power"
+      },
+      "p_solaire": {
+        "name": "Solar power"
+      },
+      "p_batterie": {
+        "name": "Battery power"
+      },
+      "kwh_reseau": {
+        "name": "Grid energy"
+      },
+      "kwh_solaire": {
+        "name": "Solar energy"
+      },
+      "kwh_batterie": {
+        "name": "Battery energy"
+      },
+      "cout_reseau": {
+        "name": "Grid cost"
+      },
+      "economie": {
+        "name": "Savings"
+      },
+      "session_debut": {
+        "name": "Session start"
+      },
+      "session_fin": {
+        "name": "Session end"
+      },
+      "session_duree": {
+        "name": "Session duration"
+      },
+      "session_energie": {
+        "name": "Session energy"
+      },
+      "session_reseau": {
+        "name": "Session grid"
+      },
+      "session_solaire": {
+        "name": "Session solar"
+      },
+      "session_batterie": {
+        "name": "Session battery"
+      },
+      "session_cout": {
+        "name": "Session cost"
+      },
+      "session_economie": {
+        "name": "Session savings"
+      },
+      "arret_programme": {
+        "name": "Scheduled stop"
+      }
+    }
+  },
+  "services": {
+    "set_end_time": {
+      "name": "Set end time",
+      "description": "Turns the vehicle plug off at the given time (today, or tomorrow if already passed).",
+      "fields": {
+        "entity_id": {
+          "name": "Vehicle",
+          "description": "The vehicle's “Charging” sensor."
+        },
+        "end_time": {
+          "name": "End time",
+          "description": "Time at which the plug is turned off."
+        }
+      }
+    },
+    "cancel_end_time": {
+      "name": "Cancel end time",
+      "description": "Removes the scheduled stop: charging runs to completion.",
+      "fields": {
+        "entity_id": {
+          "name": "Vehicle",
+          "description": "The vehicle's “Charging” sensor."
+        }
+      }
+    }
+  }
+}

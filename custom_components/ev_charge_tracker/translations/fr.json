@@ -1,0 +1,184 @@
+{
+  "title": "Suivi de recharge VE",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Suivi de recharge VE",
+        "description": "Choisissez les capteurs utilisés pour suivre les recharges du véhicule.",
+        "data": {
+          "name": "Nom du véhicule",
+          "image": "Photo du véhicule",
+          "plug_power": "Puissance de la prise",
+          "plug_energy": "Énergie cumulée de la prise",
+          "plug_switch": "Interrupteur de la prise (facultatif)",
+          "grid_power": "Puissance réseau",
+          "grid_invert": "Inverser le signe du réseau",
+          "solar_power": "Puissance solaire (facultatif)",
+          "solar_invert": "Inverser le signe du solaire",
+          "battery_power": "Puissance batteries (facultatif)",
+          "battery_invert": "Inverser le signe des batteries",
+          "price_entity": "Prix actuel du kWh",
+          "threshold": "Seuil de détection de charge",
+          "delay_on": "Délai avant début de charge",
+          "delay_off": "Délai avant fin de charge"
+        },
+        "data_description": {
+          "name": "Sert aussi de préfixe aux entités (« Zoé » donne sensor.zoe_session_energie). Le préfixe n'est plus modifiable ensuite, le nom affiché si.",
+          "image": "Choisissez ou envoyez une photo (PNG détouré conseillé). Vide = image par défaut.",
+          "plug_power": "Capteur de puissance (W ou kW) de la prise qui recharge le véhicule.",
+          "plug_energy": "Compteur d'énergie cumulé de la prise (Wh ou kWh), jamais remis à zéro.",
+          "plug_switch": "Permet d'allumer/couper la prise depuis la carte.",
+          "grid_power": "Positif quand vous soutirez du réseau. Sinon, cochez « Inverser ».",
+          "solar_power": "Positif quand les panneaux produisent. Sinon, cochez « Inverser ».",
+          "battery_power": "Positif quand les batteries se déchargent. Sinon, cochez « Inverser ».",
+          "price_entity": "Entité donnant le tarif en vigueur par kWh, dans votre monnaie (ex. input_number.prix_kwh, mis à jour en heures creuses / pleines).",
+          "threshold": "Au-dessus de cette puissance, la prise est considérée en charge.",
+          "delay_on": "Durée au-dessus du seuil avant de démarrer une session.",
+          "delay_off": "Durée sous le seuil avant de clôturer la session."
+        }
+      }
+    },
+    "error": {
+      "invalid_name": "Nom invalide"
+    },
+    "abort": {
+      "already_configured": "Ce véhicule est déjà configuré"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Véhicule, capteurs et réglages",
+        "data": {
+          "display_name": "Nom affiché",
+          "image": "Photo du véhicule",
+          "plug_power": "Puissance de la prise",
+          "plug_energy": "Énergie cumulée de la prise",
+          "plug_switch": "Interrupteur de la prise (facultatif)",
+          "grid_power": "Puissance réseau",
+          "grid_invert": "Inverser le signe du réseau",
+          "solar_power": "Puissance solaire (facultatif)",
+          "solar_invert": "Inverser le signe du solaire",
+          "battery_power": "Puissance batteries (facultatif)",
+          "battery_invert": "Inverser le signe des batteries",
+          "price_entity": "Prix actuel du kWh",
+          "threshold": "Seuil de détection de charge",
+          "delay_on": "Délai avant début de charge",
+          "delay_off": "Délai avant fin de charge"
+        },
+        "data_description": {
+          "display_name": "Nom du véhicule sur la carte et dans Home Assistant (modifiable à tout moment).",
+          "image": "Choisissez ou envoyez une photo (PNG détouré conseillé). Vide = image par défaut.",
+          "plug_power": "Capteur de puissance (W ou kW) de la prise qui recharge le véhicule.",
+          "plug_energy": "Compteur d'énergie cumulé de la prise (Wh ou kWh), jamais remis à zéro.",
+          "plug_switch": "Permet d'allumer/couper la prise depuis la carte.",
+          "grid_power": "Positif quand vous soutirez du réseau. Sinon, cochez « Inverser ».",
+          "solar_power": "Positif quand les panneaux produisent. Sinon, cochez « Inverser ».",
+          "battery_power": "Positif quand les batteries se déchargent. Sinon, cochez « Inverser ».",
+          "price_entity": "Entité donnant le tarif en vigueur par kWh, dans votre monnaie (ex. input_number.prix_kwh, mis à jour en heures creuses / pleines).",
+          "threshold": "Au-dessus de cette puissance, la prise est considérée en charge.",
+          "delay_on": "Durée au-dessus du seuil avant de démarrer une session.",
+          "delay_off": "Durée sous le seuil avant de clôturer la session."
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "en_charge": {
+        "name": "En charge"
+      }
+    },
+    "sensor": {
+      "source_reseau": {
+        "name": "Source réseau"
+      },
+      "source_solaire": {
+        "name": "Source solaire"
+      },
+      "source_batterie": {
+        "name": "Source batterie"
+      },
+      "p_reseau": {
+        "name": "Puissance réseau"
+      },
+      "p_solaire": {
+        "name": "Puissance solaire"
+      },
+      "p_batterie": {
+        "name": "Puissance batterie"
+      },
+      "kwh_reseau": {
+        "name": "Énergie réseau"
+      },
+      "kwh_solaire": {
+        "name": "Énergie solaire"
+      },
+      "kwh_batterie": {
+        "name": "Énergie batterie"
+      },
+      "cout_reseau": {
+        "name": "Coût réseau"
+      },
+      "economie": {
+        "name": "Économie"
+      },
+      "session_debut": {
+        "name": "Session début"
+      },
+      "session_fin": {
+        "name": "Session fin"
+      },
+      "session_duree": {
+        "name": "Session durée"
+      },
+      "session_energie": {
+        "name": "Session énergie"
+      },
+      "session_reseau": {
+        "name": "Session réseau"
+      },
+      "session_solaire": {
+        "name": "Session solaire"
+      },
+      "session_batterie": {
+        "name": "Session batterie"
+      },
+      "session_cout": {
+        "name": "Session coût"
+      },
+      "session_economie": {
+        "name": "Session économie"
+      },
+      "arret_programme": {
+        "name": "Arrêt programmé"
+      }
+    }
+  },
+  "services": {
+    "set_end_time": {
+      "name": "Programmer l'heure de fin",
+      "description": "Coupe la prise du véhicule à l'heure indiquée (aujourd'hui, ou demain si l'heure est passée).",
+      "fields": {
+        "entity_id": {
+          "name": "Véhicule",
+          "description": "Capteur « En charge » du véhicule."
+        },
+        "end_time": {
+          "name": "Heure de fin",
+          "description": "Heure à laquelle couper la prise."
+        }
+      }
+    },
+    "cancel_end_time": {
+      "name": "Annuler l'heure de fin",
+      "description": "Supprime l'arrêt programmé : la charge ira jusqu'à son terme.",
+      "fields": {
+        "entity_id": {
+          "name": "Véhicule",
+          "description": "Capteur « En charge » du véhicule."
+        }
+      }
+    }
+  }
+}
