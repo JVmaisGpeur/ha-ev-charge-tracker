@@ -17,10 +17,7 @@
           "solar_invert": "Inverser le signe du solaire",
           "battery_power": "Puissance batteries (facultatif)",
           "battery_invert": "Inverser le signe des batteries",
-          "price_entity": "Prix actuel du kWh",
-          "threshold": "Seuil de détection de charge",
-          "delay_on": "Délai avant début de charge",
-          "delay_off": "Délai avant fin de charge"
+          "price_entity": "Prix actuel du kWh"
         },
         "data_description": {
           "name": "Sert aussi de préfixe aux entités (« Zoé » donne sensor.zoe_session_energie). Le préfixe n'est plus modifiable ensuite, le nom affiché si.",
@@ -31,10 +28,79 @@
           "grid_power": "Positif quand vous soutirez du réseau. Sinon, cochez « Inverser ».",
           "solar_power": "Positif quand les panneaux produisent. Sinon, cochez « Inverser ».",
           "battery_power": "Positif quand les batteries se déchargent. Sinon, cochez « Inverser ».",
-          "price_entity": "Entité donnant le tarif en vigueur par kWh, dans votre monnaie (ex. input_number.prix_kwh, mis à jour en heures creuses / pleines).",
-          "threshold": "Au-dessus de cette puissance, la prise est considérée en charge.",
-          "delay_on": "Durée au-dessus du seuil avant de démarrer une session.",
-          "delay_off": "Durée sous le seuil avant de clôturer la session."
+          "price_entity": "Entité donnant le tarif en vigueur par kWh, dans votre monnaie (ex. input_number.prix_kwh, mis à jour en heures creuses / pleines)."
+        },
+        "sections": {
+          "vehicle": {
+            "name": "Voiture connectée (facultatif)",
+            "description": "Si la voiture remonte ses informations dans Home Assistant. Ces capteurs peuvent être indisponibles quand elle dort.",
+            "data": {
+              "vehicle_soc": "Niveau de batterie",
+              "vehicle_soh": "Santé de la batterie (SOH)",
+              "vehicle_voltage": "Tension de la batterie",
+              "vehicle_current": "Courant de la batterie",
+              "vehicle_power": "Puissance de la batterie",
+              "vehicle_temp_min": "Température minimale",
+              "vehicle_temp_max": "Température maximale",
+              "vehicle_temp_charger": "Température du chargeur",
+              "vehicle_cell_gap": "Écart entre modules",
+              "vehicle_range": "Autonomie",
+              "vehicle_odometer": "Compteur kilométrique",
+              "vehicle_charging": "Voiture en charge",
+              "vehicle_invert": "Inverser le signe du courant et de la puissance"
+            },
+            "data_description": {
+              "vehicle_soc": "Pourcentage de charge. Nécessaire pour arrêter la charge à un niveau et compter les charges.",
+              "vehicle_soh": "Capacité restante par rapport au neuf, en %.",
+              "vehicle_voltage": "Tension totale, en volts.",
+              "vehicle_current": "Positif quand la batterie se charge. Sinon, cochez « Inverser ».",
+              "vehicle_power": "Sans ce capteur, elle est calculée avec la tension et le courant.",
+              "vehicle_temp_min": "Module le plus froid de la batterie.",
+              "vehicle_temp_max": "Module le plus chaud de la batterie.",
+              "vehicle_temp_charger": "Chargeur embarqué dans la voiture.",
+              "vehicle_cell_gap": "Écart de tension entre le module le plus haut et le plus bas.",
+              "vehicle_range": "Autonomie annoncée par la voiture.",
+              "vehicle_odometer": "Quand il augmente, la voiture a roulé : elle n'est plus considérée comme branchée.",
+              "vehicle_charging": "Confirme plus vite le début de la charge.",
+              "vehicle_invert": "À cocher si le courant est négatif pendant la charge."
+            }
+          },
+          "advanced": {
+            "name": "Réglages avancés",
+            "data": {
+              "threshold": "Seuil de détection de charge",
+              "delay_on": "Délai avant début de charge",
+              "delay_off": "Délai avant fin de charge",
+              "default_target": "Niveau de charge proposé",
+              "capacity": "Capacité de la batterie",
+              "max_partial": "Conseiller 100 % après",
+              "max_days": "Conseiller 100 % au bout de",
+              "max_gap": "Conseiller 100 % si l'écart entre modules atteint",
+              "full_level": "Charge complète à partir de"
+            },
+            "data_description": {
+              "threshold": "Au-dessus de cette puissance, la prise est considérée en charge.",
+              "delay_on": "Durée au-dessus du seuil avant de démarrer une session.",
+              "delay_off": "Durée sous le seuil avant de clôturer la session.",
+              "default_target": "Niveau proposé par la carte. 80 % ménage la batterie au quotidien.",
+              "capacity": "0 = inconnue. Sert à estimer le niveau quand la voiture ne répond pas ; l'énergie réelle est ensuite apprise.",
+              "max_partial": "Nombre de charges partielles (0 = jamais). Seuil indicatif, pas une consigne du constructeur.",
+              "max_days": "Jours depuis la dernière charge complète, s'il y a eu des charges partielles (0 = jamais).",
+              "max_gap": "Mesuré batterie au repos (0 = jamais).",
+              "full_level": "Niveau à partir duquel une charge compte comme complète."
+            }
+          },
+          "notifications": {
+            "name": "Notifications",
+            "data": {
+              "notify_targets": "Où les envoyer",
+              "notify_on": "Quand"
+            },
+            "data_description": {
+              "notify_targets": "Plusieurs choix possibles : Home Assistant (panneau de notifications), téléphone, SMS… Vide = aucune.",
+              "notify_on": "Évènements qui envoient une notification."
+            }
+          }
         }
       }
     },
@@ -61,10 +127,7 @@
           "solar_invert": "Inverser le signe du solaire",
           "battery_power": "Puissance batteries (facultatif)",
           "battery_invert": "Inverser le signe des batteries",
-          "price_entity": "Prix actuel du kWh",
-          "threshold": "Seuil de détection de charge",
-          "delay_on": "Délai avant début de charge",
-          "delay_off": "Délai avant fin de charge"
+          "price_entity": "Prix actuel du kWh"
         },
         "data_description": {
           "display_name": "Nom du véhicule sur la carte et dans Home Assistant (modifiable à tout moment).",
@@ -75,10 +138,79 @@
           "grid_power": "Positif quand vous soutirez du réseau. Sinon, cochez « Inverser ».",
           "solar_power": "Positif quand les panneaux produisent. Sinon, cochez « Inverser ».",
           "battery_power": "Positif quand les batteries se déchargent. Sinon, cochez « Inverser ».",
-          "price_entity": "Entité donnant le tarif en vigueur par kWh, dans votre monnaie (ex. input_number.prix_kwh, mis à jour en heures creuses / pleines).",
-          "threshold": "Au-dessus de cette puissance, la prise est considérée en charge.",
-          "delay_on": "Durée au-dessus du seuil avant de démarrer une session.",
-          "delay_off": "Durée sous le seuil avant de clôturer la session."
+          "price_entity": "Entité donnant le tarif en vigueur par kWh, dans votre monnaie (ex. input_number.prix_kwh, mis à jour en heures creuses / pleines)."
+        },
+        "sections": {
+          "vehicle": {
+            "name": "Voiture connectée (facultatif)",
+            "description": "Si la voiture remonte ses informations dans Home Assistant. Ces capteurs peuvent être indisponibles quand elle dort.",
+            "data": {
+              "vehicle_soc": "Niveau de batterie",
+              "vehicle_soh": "Santé de la batterie (SOH)",
+              "vehicle_voltage": "Tension de la batterie",
+              "vehicle_current": "Courant de la batterie",
+              "vehicle_power": "Puissance de la batterie",
+              "vehicle_temp_min": "Température minimale",
+              "vehicle_temp_max": "Température maximale",
+              "vehicle_temp_charger": "Température du chargeur",
+              "vehicle_cell_gap": "Écart entre modules",
+              "vehicle_range": "Autonomie",
+              "vehicle_odometer": "Compteur kilométrique",
+              "vehicle_charging": "Voiture en charge",
+              "vehicle_invert": "Inverser le signe du courant et de la puissance"
+            },
+            "data_description": {
+              "vehicle_soc": "Pourcentage de charge. Nécessaire pour arrêter la charge à un niveau et compter les charges.",
+              "vehicle_soh": "Capacité restante par rapport au neuf, en %.",
+              "vehicle_voltage": "Tension totale, en volts.",
+              "vehicle_current": "Positif quand la batterie se charge. Sinon, cochez « Inverser ».",
+              "vehicle_power": "Sans ce capteur, elle est calculée avec la tension et le courant.",
+              "vehicle_temp_min": "Module le plus froid de la batterie.",
+              "vehicle_temp_max": "Module le plus chaud de la batterie.",
+              "vehicle_temp_charger": "Chargeur embarqué dans la voiture.",
+              "vehicle_cell_gap": "Écart de tension entre le module le plus haut et le plus bas.",
+              "vehicle_range": "Autonomie annoncée par la voiture.",
+              "vehicle_odometer": "Quand il augmente, la voiture a roulé : elle n'est plus considérée comme branchée.",
+              "vehicle_charging": "Confirme plus vite le début de la charge.",
+              "vehicle_invert": "À cocher si le courant est négatif pendant la charge."
+            }
+          },
+          "advanced": {
+            "name": "Réglages avancés",
+            "data": {
+              "threshold": "Seuil de détection de charge",
+              "delay_on": "Délai avant début de charge",
+              "delay_off": "Délai avant fin de charge",
+              "default_target": "Niveau de charge proposé",
+              "capacity": "Capacité de la batterie",
+              "max_partial": "Conseiller 100 % après",
+              "max_days": "Conseiller 100 % au bout de",
+              "max_gap": "Conseiller 100 % si l'écart entre modules atteint",
+              "full_level": "Charge complète à partir de"
+            },
+            "data_description": {
+              "threshold": "Au-dessus de cette puissance, la prise est considérée en charge.",
+              "delay_on": "Durée au-dessus du seuil avant de démarrer une session.",
+              "delay_off": "Durée sous le seuil avant de clôturer la session.",
+              "default_target": "Niveau proposé par la carte. 80 % ménage la batterie au quotidien.",
+              "capacity": "0 = inconnue. Sert à estimer le niveau quand la voiture ne répond pas ; l'énergie réelle est ensuite apprise.",
+              "max_partial": "Nombre de charges partielles (0 = jamais). Seuil indicatif, pas une consigne du constructeur.",
+              "max_days": "Jours depuis la dernière charge complète, s'il y a eu des charges partielles (0 = jamais).",
+              "max_gap": "Mesuré batterie au repos (0 = jamais).",
+              "full_level": "Niveau à partir duquel une charge compte comme complète."
+            }
+          },
+          "notifications": {
+            "name": "Notifications",
+            "data": {
+              "notify_targets": "Où les envoyer",
+              "notify_on": "Quand"
+            },
+            "data_description": {
+              "notify_targets": "Plusieurs choix possibles : Home Assistant (panneau de notifications), téléphone, SMS… Vide = aucune.",
+              "notify_on": "Évènements qui envoient une notification."
+            }
+          }
         }
       }
     }
@@ -87,6 +219,12 @@
     "binary_sensor": {
       "en_charge": {
         "name": "En charge"
+      },
+      "branchee": {
+        "name": "Branchée"
+      },
+      "charge_complete_conseillee": {
+        "name": "Charge complète conseillée"
       }
     },
     "sensor": {
@@ -152,6 +290,42 @@
       },
       "arret_programme": {
         "name": "Arrêt programmé"
+      },
+      "niveau_batterie": {
+        "name": "Niveau de batterie"
+      },
+      "session_niveau_debut": {
+        "name": "Session niveau de départ"
+      },
+      "session_niveau_fin": {
+        "name": "Session niveau d'arrivée"
+      },
+      "rendement_chargeur": {
+        "name": "Rendement du chargeur"
+      },
+      "niveau_vise": {
+        "name": "Niveau visé"
+      },
+      "charges_partielles": {
+        "name": "Charges partielles depuis la dernière complète"
+      },
+      "charges_partielles_total": {
+        "name": "Charges partielles"
+      },
+      "charges_completes": {
+        "name": "Charges complètes"
+      },
+      "derniere_charge_complete": {
+        "name": "Dernière charge complète"
+      },
+      "session_energie_batterie": {
+        "name": "Session énergie entrée en batterie"
+      },
+      "energie_restante": {
+        "name": "Énergie jusqu'au niveau visé"
+      },
+      "duree_restante": {
+        "name": "Durée jusqu'au niveau visé"
       }
     }
   },
@@ -178,6 +352,76 @@
           "name": "Véhicule",
           "description": "Capteur « En charge » du véhicule."
         }
+      }
+    },
+    "set_target_soc": {
+      "name": "Programmer le niveau de charge",
+      "description": "Coupe la prise quand la batterie atteint ce niveau (100 = charge complète).",
+      "fields": {
+        "entity_id": {
+          "name": "Véhicule",
+          "description": "Capteur « En charge » du véhicule."
+        },
+        "target_soc": {
+          "name": "Niveau voulu",
+          "description": "En pourcentage."
+        }
+      }
+    },
+    "cancel_target_soc": {
+      "name": "Annuler le niveau de charge",
+      "description": "Supprime le niveau visé : la charge ira jusqu'à son terme.",
+      "fields": {
+        "entity_id": {
+          "name": "Véhicule",
+          "description": "Capteur « En charge » du véhicule."
+        }
+      }
+    },
+    "set_plugged": {
+      "name": "Confirmer le branchement",
+      "description": "Indique si la voiture est branchée et prête à charger.",
+      "fields": {
+        "entity_id": {
+          "name": "Véhicule",
+          "description": "Capteur « En charge » du véhicule."
+        },
+        "plugged": {
+          "name": "Branchée",
+          "description": "Vrai si la voiture est branchée."
+        }
+      }
+    },
+    "start_charge": {
+      "name": "Démarrer une charge",
+      "description": "Allume la prise, avec un niveau et une heure de fin facultatifs : le premier atteint arrête la charge.",
+      "fields": {
+        "entity_id": {
+          "name": "Véhicule",
+          "description": "Capteur « En charge » du véhicule."
+        },
+        "target_soc": {
+          "name": "Niveau voulu",
+          "description": "En pourcentage."
+        },
+        "end_time": {
+          "name": "Heure de fin",
+          "description": "Heure à laquelle couper la prise."
+        },
+        "require_plugged": {
+          "name": "Exiger le branchement",
+          "description": "Refuse de démarrer si le branchement n'est pas confirmé."
+        }
+      }
+    }
+  },
+  "selector": {
+    "notify_on": {
+      "options": {
+        "start": "Début de charge",
+        "end": "Fin de charge, avec le bilan",
+        "full_advised": "Charge à 100 % conseillée",
+        "not_charging": "La charge n'a pas démarré"
       }
     }
   }

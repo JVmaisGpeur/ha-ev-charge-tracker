@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from pathlib import Path
 
 import voluptuous as vol
@@ -20,9 +20,17 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     ATTR_END_TIME,
+    ATTR_PLUGGED,
+    ATTR_REQUIRE_PLUGGED,
+    ATTR_TARGET,
     CARD_FILENAME,
+    CONF_PLUG_SWITCH,
     DOMAIN,
     SERVICE_CANCEL_END_TIME,
+    SERVICE_CANCEL_TARGET,
+    SERVICE_SET_PLUGGED,
+    SERVICE_SET_TARGET,
+    SERVICE_START_CHARGE,
     SERVICE_SET_END_TIME,
     STATIC_URL,
     VERSION,
@@ -46,7 +54,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     return True
 
 
-def _tracker_for(hass: HomeAssistant, entity_id: str) -> ChargeTracker:
+def _tracker_for(hass: HomeAssistant, entity_id: str, need_switch: bool = True) -> ChargeTracker:
     """Retrouve le véhicule à partir de l'une de ses entités."""
     entry_id = None
     if (reg_entry := er.async_get(hass).async_get(entity_id)) is not None:
@@ -55,25 +63,90 @@ def _tracker_for(hass: HomeAssistant, entity_id: str) -> ChargeTracker:
     if entry is None or entry.domain != DOMAIN or not hasattr(entry, "runtime_data"):
         raise ServiceValidationError(f"{entity_id} n'appartient pas à un véhicule « Suivi de recharge VE » chargé")
     tracker: ChargeTracker = entry.runtime_data
-    if not tracker.has_switch:
+    if need_switch and not tracker.has_switch:
         raise ServiceValidationError(
             f"Aucun interrupteur de prise n'est configuré pour {tracker.display_name}"
         )
     return tracker
 
 
+def _next(when: time) -> datetime:
+    """Prochaine occurrence de l'heure (aujourd'hui, sinon demain)."""
+    now = dt_util.now()
+    target = now.replace(hour=when.hour, minute=when.minute, second=when.second, microsecond=0)
+    return target if target > now else target + timedelta(days=1)
+
+
+def _check_target(tracker: ChargeTracker, target: float) -> None:
+    if target >= 100:
+        return
+    if not tracker.has_soc:
+        raise ServiceValidationError(
+            f"Aucun capteur de niveau de batterie n'est configuré pour {tracker.display_name}"
+        )
+    if tracker.soc is not None and tracker.soc >= target:
+        raise ServiceValidationError(
+            f"{tracker.display_name} est déjà à {tracker.soc:.0f} % (niveau voulu : {target:.0f} %)"
+        )
+
+
 def _async_register_services(hass: HomeAssistant) -> None:
     async def _set_end_time(call: ServiceCall) -> None:
         tracker = _tracker_for(hass, call.data[ATTR_ENTITY_ID])
-        when = call.data[ATTR_END_TIME]
-        now = dt_util.now()
-        target = now.replace(hour=when.hour, minute=when.minute, second=when.second, microsecond=0)
-        if target <= now:
-            target += timedelta(days=1)
-        tracker.set_stop(target)
+        tracker.set_stop(_next(call.data[ATTR_END_TIME]))
 
     async def _cancel_end_time(call: ServiceCall) -> None:
         _tracker_for(hass, call.data[ATTR_ENTITY_ID]).cancel_stop()
+
+    async def _set_target(call: ServiceCall) -> None:
+        tracker = _tracker_for(hass, call.data[ATTR_ENTITY_ID])
+        _check_target(tracker, call.data[ATTR_TARGET])
+        tracker.set_target(call.data[ATTR_TARGET])
+
+    async def _cancel_target(call: ServiceCall) -> None:
+        _tracker_for(hass, call.data[ATTR_ENTITY_ID]).clear_target()
+
+    async def _set_plugged(call: ServiceCall) -> None:
+        _tracker_for(hass, call.data[ATTR_ENTITY_ID], False).set_plugged(call.data[ATTR_PLUGGED])
+
+    async def _start_charge(call: ServiceCall) -> None:
+        """Démarre une charge ; tout est vérifié avant de toucher à la prise."""
+        tracker = _tracker_for(hass, call.data[ATTR_ENTITY_ID])
+        if call.data[ATTR_REQUIRE_PLUGGED] and not tracker.plugged:
+            raise ServiceValidationError(f"{tracker.display_name} n'est pas confirmée branchée")
+        target = call.data.get(ATTR_TARGET, 100)
+        _check_target(tracker, target)
+        # Sans niveau ni heure : charge complète, sans reste d'une programmation précédente
+        tracker.set_target(target)
+        if (when := call.data.get(ATTR_END_TIME)) is not None:
+            tracker.set_stop(_next(when))
+        else:
+            tracker.cancel_stop()
+        await hass.services.async_call(
+            "switch",
+            "turn_on",
+            {ATTR_ENTITY_ID: tracker.cfg[CONF_PLUG_SWITCH]},
+            blocking=True,
+            context=call.context,
+        )
+
+    entity = {vol.Required(ATTR_ENTITY_ID): cv.entity_id}
+    level = vol.All(vol.Coerce(float), vol.Range(min=1, max=100))
+    for name, handler, fields in (
+        (SERVICE_SET_TARGET, _set_target, {vol.Required(ATTR_TARGET): level}),
+        (SERVICE_CANCEL_TARGET, _cancel_target, {}),
+        (SERVICE_SET_PLUGGED, _set_plugged, {vol.Required(ATTR_PLUGGED): cv.boolean}),
+        (
+            SERVICE_START_CHARGE,
+            _start_charge,
+            {
+                vol.Optional(ATTR_TARGET): level,
+                vol.Optional(ATTR_END_TIME): cv.time,
+                vol.Optional(ATTR_REQUIRE_PLUGGED, default=False): cv.boolean,
+            },
+        ),
+    ):
+        hass.services.async_register(DOMAIN, name, handler, schema=vol.Schema({**entity, **fields}))
 
     hass.services.async_register(
         DOMAIN,

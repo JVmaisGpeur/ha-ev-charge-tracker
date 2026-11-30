@@ -22,7 +22,11 @@ async def async_setup_entry(
     entry: EvChargeConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    async_add_entities([EvChargingBinarySensor(entry.runtime_data)])
+    tracker = entry.runtime_data
+    entities: list[BinarySensorEntity] = [EvChargingBinarySensor(tracker), EvPluggedBinarySensor(tracker)]
+    if tracker.has_soc:
+        entities.append(EvFullChargeBinarySensor(tracker))
+    async_add_entities(entities)
 
 
 class EvChargingBinarySensor(EvChargeEntity, BinarySensorEntity):
@@ -48,4 +52,36 @@ class EvChargingBinarySensor(EvChargeEntity, BinarySensorEntity):
             "image": self.tracker.image_url,
             "image_media_id": self.tracker.image_media_id,
             "end_time": self.tracker.stop_at.isoformat() if self.tracker.stop_at else None,
+            "target_soc": self.tracker.target_soc,
+            "default_target": self.tracker.default_target,
+            "has_soc": self.tracker.has_soc,
+            "plugged": self.tracker.plugged,
         }
+
+
+class EvPluggedBinarySensor(EvChargeEntity, BinarySensorEntity):
+    """Voiture branchée : confirmée par l'utilisateur ou par une charge, oubliée si elle roule."""
+
+    _attr_device_class = BinarySensorDeviceClass.PLUG
+
+    def __init__(self, tracker: ChargeTracker) -> None:
+        super().__init__(tracker, "binary_sensor", "branchee")
+
+    @property
+    def is_on(self) -> bool:
+        return self.tracker.plugged
+
+
+class EvFullChargeBinarySensor(EvChargeEntity, BinarySensorEntity):
+    """Une charge à 100 % est conseillée."""
+
+    def __init__(self, tracker: ChargeTracker) -> None:
+        super().__init__(tracker, "binary_sensor", "charge_complete_conseillee")
+
+    @property
+    def is_on(self) -> bool:
+        return bool(self.tracker.full_reasons)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"reasons": self.tracker.full_reasons}

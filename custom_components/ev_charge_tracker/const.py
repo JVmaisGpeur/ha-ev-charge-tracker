@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "ev_charge_tracker"
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 
 STATIC_URL = f"/{DOMAIN}_static"
 CARD_FILENAME = "ev-charge-card.js"
@@ -26,11 +26,42 @@ CONF_THRESHOLD = "threshold"
 CONF_DELAY_ON = "delay_on"
 CONF_DELAY_OFF = "delay_off"
 
+# Batterie du véhicule (facultatif) : clé du relevé -> clé de configuration
+SECTION_VEHICLE = "vehicle"
+SECTION_ADVANCED = "advanced"
+CONF_VEHICLE_CHARGING = "vehicle_charging"
+CONF_VEHICLE_INVERT = "vehicle_invert"
+VEHICLE_SENSORS = {
+    key: f"vehicle_{key}"
+    for key in (
+        "soc", "soh", "voltage", "current", "power", "temp_min", "temp_max",
+        "temp_charger", "cell_gap", "range", "odometer",
+    )
+}
+SECTION_NOTIFY = "notifications"
+CONF_NOTIFY_TARGETS = "notify_targets"
+CONF_NOTIFY_ON = "notify_on"
+NOTIFY_EVENTS = ["start", "end", "full_advised", "not_charging"]
+DEFAULT_NOTIFY_TARGETS = ["notify.persistent_notification"]
+CONF_CAPACITY = "capacity"
+CONF_DEFAULT_TARGET = "default_target"
+CONF_FULL_LEVEL = "full_level"
+CONF_MAX_PARTIAL = "max_partial"
+CONF_MAX_DAYS = "max_days"
+CONF_MAX_GAP = "max_gap"
+
 DEFAULT_NAME = "Ma voiture"
 DEFAULT_IMAGE = "vehicle.png"
 DEFAULT_THRESHOLD = 50
 DEFAULT_DELAY_ON = 30
 DEFAULT_DELAY_OFF = 300
+DEFAULT_CAPACITY = 0
+DEFAULT_TARGET = 80
+DEFAULT_FULL_LEVEL = 99
+# Seuils indicatifs, sans consigne de constructeur : réglables
+DEFAULT_MAX_PARTIAL = 10
+DEFAULT_MAX_DAYS = 30
+DEFAULT_MAX_GAP = 0
 
 # Pas d'intégration maximal (comme max_sub_interval de l'intégration Riemann)
 UPDATE_INTERVAL_S = 60
@@ -40,7 +71,17 @@ EVENT_SESSION_STARTED = f"{DOMAIN}_session_started"
 EVENT_SESSION_ENDED = f"{DOMAIN}_session_ended"
 EVENT_END_TIME_REACHED = f"{DOMAIN}_end_time_reached"
 
+EVENT_TARGET_REACHED = f"{DOMAIN}_target_reached"
+EVENT_NOT_CHARGING = f"{DOMAIN}_not_charging"
+
 # Services
+SERVICE_SET_TARGET = "set_target_soc"
+SERVICE_CANCEL_TARGET = "cancel_target_soc"
+SERVICE_SET_PLUGGED = "set_plugged"
+SERVICE_START_CHARGE = "start_charge"
+ATTR_TARGET = "target_soc"
+ATTR_PLUGGED = "plugged"
+ATTR_REQUIRE_PLUGGED = "require_plugged"
 SERVICE_SET_END_TIME = "set_end_time"
 SERVICE_CANCEL_END_TIME = "cancel_end_time"
 ATTR_END_TIME = "end_time"

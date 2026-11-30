@@ -17,10 +17,7 @@
           "solar_invert": "Invert solar sign",
           "battery_power": "Battery power (optional)",
           "battery_invert": "Invert battery sign",
-          "price_entity": "Current kWh price",
-          "threshold": "Charging detection threshold",
-          "delay_on": "Delay before charge start",
-          "delay_off": "Delay before charge end"
+          "price_entity": "Current kWh price"
         },
         "data_description": {
           "name": "Also used as entity prefix (“Zoe” gives sensor.zoe_session_energie). The prefix cannot be changed later; the display name can.",
@@ -31,10 +28,79 @@
           "grid_power": "Positive when importing from the grid; otherwise tick “Invert”.",
           "solar_power": "Positive while producing; otherwise tick “Invert”.",
           "battery_power": "Positive while discharging; otherwise tick “Invert”.",
-          "price_entity": "Entity giving the current price per kWh, in your currency (e.g. input_number.electricity_price).",
-          "threshold": "Above this power the plug is considered charging.",
-          "delay_on": "Time above threshold before a session starts.",
-          "delay_off": "Time below threshold before the session ends."
+          "price_entity": "Entity giving the current price per kWh, in your currency (e.g. input_number.electricity_price)."
+        },
+        "sections": {
+          "vehicle": {
+            "name": "Connected car (optional)",
+            "description": "If the car reports to Home Assistant. These sensors may be unavailable while it sleeps.",
+            "data": {
+              "vehicle_soc": "Battery level",
+              "vehicle_soh": "Battery health (SOH)",
+              "vehicle_voltage": "Battery voltage",
+              "vehicle_current": "Battery current",
+              "vehicle_power": "Battery power",
+              "vehicle_temp_min": "Minimum temperature",
+              "vehicle_temp_max": "Maximum temperature",
+              "vehicle_temp_charger": "Charger temperature",
+              "vehicle_cell_gap": "Module voltage gap",
+              "vehicle_range": "Range",
+              "vehicle_odometer": "Odometer",
+              "vehicle_charging": "Car charging",
+              "vehicle_invert": "Invert current and power sign"
+            },
+            "data_description": {
+              "vehicle_soc": "Charge percentage. Needed to stop at a level and count charges.",
+              "vehicle_soh": "Remaining capacity compared to new, in %.",
+              "vehicle_voltage": "Total voltage, in volts.",
+              "vehicle_current": "Positive while charging. Otherwise, tick “Invert”.",
+              "vehicle_power": "Without it, computed from voltage and current.",
+              "vehicle_temp_min": "Coldest battery module.",
+              "vehicle_temp_max": "Hottest battery module.",
+              "vehicle_temp_charger": "On-board charger.",
+              "vehicle_cell_gap": "Voltage gap between the highest and lowest module.",
+              "vehicle_range": "Range reported by the car.",
+              "vehicle_odometer": "When it increases the car has moved: it is no longer considered plugged in.",
+              "vehicle_charging": "Confirms the start of charging sooner.",
+              "vehicle_invert": "Tick if the current is negative while charging."
+            }
+          },
+          "advanced": {
+            "name": "Advanced settings",
+            "data": {
+              "threshold": "Charging detection threshold",
+              "delay_on": "Delay before charge start",
+              "delay_off": "Delay before charge end",
+              "default_target": "Suggested charge level",
+              "capacity": "Battery capacity",
+              "max_partial": "Suggest 100% after",
+              "max_days": "Suggest 100% after a delay of",
+              "max_gap": "Suggest 100% if the module gap reaches",
+              "full_level": "Full charge from"
+            },
+            "data_description": {
+              "threshold": "Above this power the plug is considered charging.",
+              "delay_on": "Time above threshold before a session starts.",
+              "delay_off": "Time below threshold before the session ends.",
+              "default_target": "Level suggested by the card. 80% is gentler for daily use.",
+              "capacity": "0 = unknown. Used to estimate the level when the car is silent; the real energy is then learned.",
+              "max_partial": "Number of partial charges (0 = never). Indicative, not a manufacturer rule.",
+              "max_days": "Days since the last full charge, if there were partial ones (0 = never).",
+              "max_gap": "Measured with the battery at rest (0 = never).",
+              "full_level": "Level from which a charge counts as full."
+            }
+          },
+          "notifications": {
+            "name": "Notifications",
+            "data": {
+              "notify_targets": "Where to send them",
+              "notify_on": "When"
+            },
+            "data_description": {
+              "notify_targets": "Several choices possible: Home Assistant (notification panel), phone, SMS… Empty = none.",
+              "notify_on": "Events that send a notification."
+            }
+          }
         }
       }
     },
@@ -61,10 +127,7 @@
           "solar_invert": "Invert solar sign",
           "battery_power": "Battery power (optional)",
           "battery_invert": "Invert battery sign",
-          "price_entity": "Current kWh price",
-          "threshold": "Charging detection threshold",
-          "delay_on": "Delay before charge start",
-          "delay_off": "Delay before charge end"
+          "price_entity": "Current kWh price"
         },
         "data_description": {
           "display_name": "Vehicle name shown on the card and in Home Assistant (can be changed anytime).",
@@ -75,10 +138,79 @@
           "grid_power": "Positive when importing from the grid; otherwise tick “Invert”.",
           "solar_power": "Positive while producing; otherwise tick “Invert”.",
           "battery_power": "Positive while discharging; otherwise tick “Invert”.",
-          "price_entity": "Entity giving the current price per kWh, in your currency (e.g. input_number.electricity_price).",
-          "threshold": "Above this power the plug is considered charging.",
-          "delay_on": "Time above threshold before a session starts.",
-          "delay_off": "Time below threshold before the session ends."
+          "price_entity": "Entity giving the current price per kWh, in your currency (e.g. input_number.electricity_price)."
+        },
+        "sections": {
+          "vehicle": {
+            "name": "Connected car (optional)",
+            "description": "If the car reports to Home Assistant. These sensors may be unavailable while it sleeps.",
+            "data": {
+              "vehicle_soc": "Battery level",
+              "vehicle_soh": "Battery health (SOH)",
+              "vehicle_voltage": "Battery voltage",
+              "vehicle_current": "Battery current",
+              "vehicle_power": "Battery power",
+              "vehicle_temp_min": "Minimum temperature",
+              "vehicle_temp_max": "Maximum temperature",
+              "vehicle_temp_charger": "Charger temperature",
+              "vehicle_cell_gap": "Module voltage gap",
+              "vehicle_range": "Range",
+              "vehicle_odometer": "Odometer",
+              "vehicle_charging": "Car charging",
+              "vehicle_invert": "Invert current and power sign"
+            },
+            "data_description": {
+              "vehicle_soc": "Charge percentage. Needed to stop at a level and count charges.",
+              "vehicle_soh": "Remaining capacity compared to new, in %.",
+              "vehicle_voltage": "Total voltage, in volts.",
+              "vehicle_current": "Positive while charging. Otherwise, tick “Invert”.",
+              "vehicle_power": "Without it, computed from voltage and current.",
+              "vehicle_temp_min": "Coldest battery module.",
+              "vehicle_temp_max": "Hottest battery module.",
+              "vehicle_temp_charger": "On-board charger.",
+              "vehicle_cell_gap": "Voltage gap between the highest and lowest module.",
+              "vehicle_range": "Range reported by the car.",
+              "vehicle_odometer": "When it increases the car has moved: it is no longer considered plugged in.",
+              "vehicle_charging": "Confirms the start of charging sooner.",
+              "vehicle_invert": "Tick if the current is negative while charging."
+            }
+          },
+          "advanced": {
+            "name": "Advanced settings",
+            "data": {
+              "threshold": "Charging detection threshold",
+              "delay_on": "Delay before charge start",
+              "delay_off": "Delay before charge end",
+              "default_target": "Suggested charge level",
+              "capacity": "Battery capacity",
+              "max_partial": "Suggest 100% after",
+              "max_days": "Suggest 100% after a delay of",
+              "max_gap": "Suggest 100% if the module gap reaches",
+              "full_level": "Full charge from"
+            },
+            "data_description": {
+              "threshold": "Above this power the plug is considered charging.",
+              "delay_on": "Time above threshold before a session starts.",
+              "delay_off": "Time below threshold before the session ends.",
+              "default_target": "Level suggested by the card. 80% is gentler for daily use.",
+              "capacity": "0 = unknown. Used to estimate the level when the car is silent; the real energy is then learned.",
+              "max_partial": "Number of partial charges (0 = never). Indicative, not a manufacturer rule.",
+              "max_days": "Days since the last full charge, if there were partial ones (0 = never).",
+              "max_gap": "Measured with the battery at rest (0 = never).",
+              "full_level": "Level from which a charge counts as full."
+            }
+          },
+          "notifications": {
+            "name": "Notifications",
+            "data": {
+              "notify_targets": "Where to send them",
+              "notify_on": "When"
+            },
+            "data_description": {
+              "notify_targets": "Several choices possible: Home Assistant (notification panel), phone, SMS… Empty = none.",
+              "notify_on": "Events that send a notification."
+            }
+          }
         }
       }
     }
@@ -87,6 +219,12 @@
     "binary_sensor": {
       "en_charge": {
         "name": "Charging"
+      },
+      "branchee": {
+        "name": "Plugged in"
+      },
+      "charge_complete_conseillee": {
+        "name": "Full charge advised"
       }
     },
     "sensor": {
@@ -152,6 +290,42 @@
       },
       "arret_programme": {
         "name": "Scheduled stop"
+      },
+      "niveau_batterie": {
+        "name": "Battery level"
+      },
+      "session_niveau_debut": {
+        "name": "Session start level"
+      },
+      "session_niveau_fin": {
+        "name": "Session end level"
+      },
+      "rendement_chargeur": {
+        "name": "Charger efficiency"
+      },
+      "niveau_vise": {
+        "name": "Target level"
+      },
+      "charges_partielles": {
+        "name": "Partial charges since last full"
+      },
+      "charges_partielles_total": {
+        "name": "Partial charges"
+      },
+      "charges_completes": {
+        "name": "Full charges"
+      },
+      "derniere_charge_complete": {
+        "name": "Last full charge"
+      },
+      "session_energie_batterie": {
+        "name": "Session energy into battery"
+      },
+      "energie_restante": {
+        "name": "Energy to target"
+      },
+      "duree_restante": {
+        "name": "Time to target"
       }
     }
   },
@@ -178,6 +352,76 @@
           "name": "Vehicle",
           "description": "The vehicle's “Charging” sensor."
         }
+      }
+    },
+    "set_target_soc": {
+      "name": "Set charge level",
+      "description": "Turns the plug off at this level (100 = full charge).",
+      "fields": {
+        "entity_id": {
+          "name": "Vehicle",
+          "description": "The vehicle's “Charging” sensor."
+        },
+        "target_soc": {
+          "name": "Wanted level",
+          "description": "In percent."
+        }
+      }
+    },
+    "cancel_target_soc": {
+      "name": "Cancel charge level",
+      "description": "Removes the target level: charging runs to completion.",
+      "fields": {
+        "entity_id": {
+          "name": "Vehicle",
+          "description": "The vehicle's “Charging” sensor."
+        }
+      }
+    },
+    "set_plugged": {
+      "name": "Confirm plugged in",
+      "description": "Tells whether the car is plugged in and ready.",
+      "fields": {
+        "entity_id": {
+          "name": "Vehicle",
+          "description": "The vehicle's “Charging” sensor."
+        },
+        "plugged": {
+          "name": "Plugged in",
+          "description": "True if the car is plugged in."
+        }
+      }
+    },
+    "start_charge": {
+      "name": "Start a charge",
+      "description": "Turns the plug on with an optional level and end time: whichever comes first stops it.",
+      "fields": {
+        "entity_id": {
+          "name": "Vehicle",
+          "description": "The vehicle's “Charging” sensor."
+        },
+        "target_soc": {
+          "name": "Wanted level",
+          "description": "In percent."
+        },
+        "end_time": {
+          "name": "End time",
+          "description": "Time to turn the plug off."
+        },
+        "require_plugged": {
+          "name": "Require plugged in",
+          "description": "Refuses to start unless confirmed plugged in."
+        }
+      }
+    }
+  },
+  "selector": {
+    "notify_on": {
+      "options": {
+        "start": "Charging started",
+        "end": "Charging finished, with summary",
+        "full_advised": "100% charge advised",
+        "not_charging": "Charging did not start"
       }
     }
   }

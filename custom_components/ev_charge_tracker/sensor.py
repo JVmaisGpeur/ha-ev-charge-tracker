@@ -13,12 +13,13 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import UnitOfEnergy, UnitOfPower, UnitOfTime
+from homeassistant.const import PERCENTAGE, UnitOfEnergy, UnitOfPower, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from . import EvChargeConfigEntry
+from .const import VEHICLE_SENSORS
 from .entity import EvChargeEntity
 from .tracker import ChargeTracker
 
@@ -129,13 +130,76 @@ SENSORS: tuple[EvSensorDescription, ...] = (
 )
 
 
+def _percent(key: str, value_fn: Callable[[ChargeTracker], Any], digits: int = 0) -> EvSensorDescription:
+    return EvSensorDescription(
+        key=key,
+        native_unit_of_measurement=PERCENTAGE,
+        suggested_display_precision=digits,
+        value_fn=value_fn,
+    )
+
+
+# Créés seulement si le niveau de batterie du véhicule est configuré
+VEHICLE: tuple[EvSensorDescription, ...] = (
+    _percent("session_niveau_debut", lambda t: t.session()["soc_start"]),
+    _percent("session_niveau_fin", lambda t: t.session()["soc_end"]),
+    _percent("rendement_chargeur", lambda t: t.session()["efficiency"], 1),
+    _percent("niveau_vise", lambda t: t.target_soc),
+    EvSensorDescription(
+        key="charges_partielles",
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda t: t.partial,
+    ),
+    EvSensorDescription(
+        key="charges_partielles_total",
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        value_fn=lambda t: t.partial_total,
+    ),
+    EvSensorDescription(
+        key="charges_completes",
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        value_fn=lambda t: t.full_total,
+    ),
+    EvSensorDescription(
+        key="derniere_charge_complete",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        value_fn=lambda t: _ts(t.last_full),
+    ),
+    EvSensorDescription(
+        key="session_energie_batterie",
+        device_class=SensorDeviceClass.ENERGY,
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        suggested_display_precision=2,
+        value_fn=lambda t: t.session()["battery_energy"],
+    ),
+    EvSensorDescription(
+        key="energie_restante",
+        device_class=SensorDeviceClass.ENERGY,
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        suggested_display_precision=2,
+        value_fn=lambda t: t.energy_needed,
+    ),
+    EvSensorDescription(
+        key="duree_restante",
+        device_class=SensorDeviceClass.DURATION,
+        native_unit_of_measurement=UnitOfTime.MINUTES,
+        suggested_display_precision=0,
+        value_fn=lambda t: t.minutes_needed,
+    ),
+)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: EvChargeConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     tracker = entry.runtime_data
-    async_add_entities(EvChargeSensor(tracker, description) for description in SENSORS)
+    entities: list[SensorEntity] = [EvChargeSensor(tracker, d) for d in SENSORS]
+    if tracker.has_soc:
+        entities += [EvChargeSensor(tracker, d) for d in VEHICLE]
+        entities.append(EvBatterySensor(tracker))
+    async_add_entities(entities)
 
 
 class EvChargeSensor(EvChargeEntity, SensorEntity):
@@ -156,3 +220,31 @@ class EvChargeSensor(EvChargeEntity, SensorEntity):
             currency = self.hass.config.currency if self.hass else "EUR"
             return EURO if currency == "EUR" else currency
         return self.entity_description.native_unit_of_measurement
+
+
+class EvBatterySensor(EvChargeEntity, SensorEntity):
+    """Dernier niveau connu : reste lisible quand le boîtier de la voiture dort."""
+
+    _attr_device_class = SensorDeviceClass.BATTERY
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_suggested_display_precision = 0
+    _unrecorded_attributes = frozenset({"readings", "entities", "measured_at", "estimated"})
+
+    def __init__(self, tracker: ChargeTracker) -> None:
+        super().__init__(tracker, "sensor", "niveau_batterie")
+
+    @property
+    def native_value(self) -> float | None:
+        return self.tracker.soc
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        tracker = self.tracker
+        when = tracker.reading_time("soc")
+        return {
+            "measured_at": when.isoformat() if when else None,
+            "estimated": tracker.soc_estimated,
+            "readings": {key: tracker.reading(key) for key in VEHICLE_SENSORS},
+            "entities": {key: tracker.cfg.get(conf) for key, conf in VEHICLE_SENSORS.items()},
+        }

@@ -64,6 +64,9 @@ from .const import (
     UPDATE_INTERVAL_S,
 )
 
+from .notifications import NotifyMixin
+from .vehicle import VehicleMixin
+
 _LOGGER = logging.getLogger(__name__)
 
 STORAGE_VERSION = 1
@@ -89,7 +92,7 @@ def _parse_dt(value: str | None) -> datetime | None:
     return dt_util.parse_datetime(value)
 
 
-class ChargeTracker:
+class ChargeTracker(VehicleMixin, NotifyMixin):
     """Calcule les sources, l'énergie, les coûts et les sessions de recharge."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -121,7 +124,9 @@ class ChargeTracker:
         self._listeners: list[Callable[[], None]] = []
         self._pending: CALLBACK_TYPE | None = None
         self._pending_dir: str | None = None
+        self._active_since: datetime | None = None
         self._unsubs: list[CALLBACK_TYPE] = []
+        self._init_vehicle()
 
     # ------------------------------------------------------------------
     # Configuration effective (les options remplacent entièrement les données)
@@ -184,6 +189,7 @@ class ChargeTracker:
                 self.cfg.get(CONF_BATTERY_POWER),
                 self.cfg.get(CONF_PRICE),
                 self.cfg.get(CONF_PLUG_SWITCH),
+                *self._vehicle_entities(),
             )
             if e
         ]
@@ -208,6 +214,7 @@ class ChargeTracker:
             unsub()
         self._unsubs.clear()
         self._cancel_pending()
+        self._cancel_no_power()
         if self._stop_unsub:
             self._stop_unsub()
             self._stop_unsub = None
@@ -228,6 +235,7 @@ class ChargeTracker:
             "end": self.end,
             "charging": self.charging,
             "stop_at": self.stop_at.isoformat() if self.stop_at else None,
+            "vehicle": self._vehicle_data(),
         }
 
     def _load(self, data: dict[str, Any]) -> None:
@@ -236,6 +244,7 @@ class ChargeTracker:
         self.start = data.get("start")
         self.end = data.get("end")
         self.charging = bool(data.get("charging", False))
+        self._vehicle_load(data.get("vehicle") or {})
         stop_at = _parse_dt(data.get("stop_at"))
         self.stop_at = dt_util.as_utc(stop_at) if stop_at else None
 
@@ -337,10 +346,18 @@ class ChargeTracker:
     @callback
     def _handle_state_event(self, event: Event) -> None:
         switch = self.cfg.get(CONF_PLUG_SWITCH)
-        if switch and event.data.get("entity_id") == switch and self.stop_at:
-            new_state = event.data.get("new_state")
-            if new_state is not None and new_state.state == "off":
+        if switch and event.data.get("entity_id") == switch:
+            new_state, old_state = event.data.get("new_state"), event.data.get("old_state")
+            new = new_state.state if new_state else None
+            old = old_state.state if old_state else None
+            # Un simple changement d'attribut, prise coupée, ne doit pas effacer ce qui
+            # vient d'être programmé avant le démarrage.
+            if new == "off" and old != "off":
+                self._cancel_no_power()
                 self._clear_stop()
+                self.target_soc = None
+            elif new == "on" and old == "off":
+                self._switched_on()
         self._update(dt_util.utcnow())
 
     @callback
@@ -352,6 +369,8 @@ class ChargeTracker:
         self._integrate(now)
         self._sample()
         self._check_charging()
+        self._check_target()
+        self._check_advice()
         self._notify()
         self._schedule_save()
 
@@ -399,6 +418,8 @@ class ChargeTracker:
         price = self._raw(cfg.get(CONF_PRICE))
         self.price = price[0] if price else 0.0
 
+        self._sample_vehicle()
+
         p = self.plug_power
         total = sum(self.sources.values())
         if p <= 0:
@@ -417,6 +438,7 @@ class ChargeTracker:
         dt_s = (now - last).total_seconds()
         if dt_s <= 0 or dt_s > MAX_GAP_S:
             return
+        self._integrate_vehicle(dt_s)
         hours = dt_s / 3600
         kwh_g = self.split["reseau"] / 1000 * hours
         kwh_s = self.split["solaire"] / 1000 * hours
@@ -451,7 +473,12 @@ class ChargeTracker:
             if self._pending_dir != "on":
                 self._cancel_pending()
                 self._pending_dir = "on"
+                self._active_since = dt_util.utcnow()
                 self._pending = async_call_later(self.hass, self.delay_on, self._confirm_on)
+            elif self.vehicle_says_charging:
+                # La voiture confirme : inutile d'attendre la fin du délai
+                self._cancel_pending()
+                self._confirm_on(dt_util.utcnow())
         elif not active and self.charging:
             if self._pending_dir != "off":
                 self._cancel_pending()
@@ -468,7 +495,9 @@ class ChargeTracker:
         self._integrate(now)
         self._sample()
         self.charging = True
-        self.start = self._snapshot(now - timedelta(seconds=self.delay_on))
+        began = self._active_since or now - timedelta(seconds=self.delay_on)
+        self._vehicle_session_start(began)
+        self.start = self._snapshot(began)
         self.end = None
         self.hass.bus.async_fire(
             EVENT_SESSION_STARTED,
@@ -480,6 +509,7 @@ class ChargeTracker:
                 "sources": {k: round(v) for k, v in self.sources.items()},
             },
         )
+        self.send("start")
         self._notify()
         self._schedule_save()
 
@@ -493,9 +523,12 @@ class ChargeTracker:
         self.charging = False
         self.end = self._snapshot(now - timedelta(seconds=self.delay_off))
         self._clear_stop()
+        self._vehicle_session_end(self.session()["energy"])
         self.hass.bus.async_fire(
             EVENT_SESSION_ENDED, {"entry_id": self.entry.entry_id, "name": self.name, **self.session()}
         )
+        self.send("end")
+        self._check_advice()
         self._notify()
         self._schedule_save()
 
@@ -571,6 +604,7 @@ class ChargeTracker:
             return {
                 "start": None, "end": None, "duration": 0, "energy": 0.0,
                 "reseau": 0.0, "solaire": 0.0, "batterie": 0.0, "cout": 0.0, "economie": 0.0,
+                **self.vehicle_session(0.0),
             }
         ref = self._snapshot(dt_util.utcnow()) if self.charging else (self.end or start)
 
@@ -593,4 +627,5 @@ class ChargeTracker:
             "batterie": _diff("b", 3),
             "cout": _diff("c", 2),
             "economie": _diff("x", 2),
+            **self.vehicle_session(_diff("e", 3)),
         }

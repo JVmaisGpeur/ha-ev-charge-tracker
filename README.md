@@ -1,7 +1,7 @@
 # 🔌 Suivi de recharge VE — Home Assistant
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/)
-![Version](https://img.shields.io/badge/version-1.3.0-blue)
+![Version](https://img.shields.io/badge/version-1.4.0-blue)
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.1%2B-41BDF5)
 
 Suivez chaque recharge de votre véhicule électrique branché sur une **prise connectée** :
@@ -28,6 +28,7 @@ il fonctionne avec n'importe quel véhicule dont la recharge passe par une prise
   - **heure de fin facultative** au démarrage (+1 h, +2 h, +4 h ou heure précise) pour couper la charge avant son terme, modifiable pendant la charge ;
   - camembert des sources, coût, économie ;
   - historique : aujourd'hui, hier, ce mois, mois dernier, cette année, année dernière.
+- **Voiture connectée (facultatif)** : niveau, santé, tension, courant et températures de la batterie sur la carte, **arrêt à un niveau choisi** (80 % par exemple), niveau de départ et d'arrivée, rendement du chargeur, **compteur de charges partielles** et conseil de charge à 100 %.
 - **Événements** de début et de fin de session pour vos automatisations (SMS, notification…).
 - Configuration **100 % depuis l'interface**, carte et assistant **en français et en anglais** (suivant la langue de Home Assistant), montants dans **la monnaie de votre installation**. Plusieurs véhicules possibles.
 
@@ -44,6 +45,7 @@ il fonctionne avec n'importe quel véhicule dont la recharge passe par une prise
 | ☀️ | **Puissance solaire** (W ou kW) | ➖ | onduleur, micro-onduleurs, Shelly sur la ligne PV… |
 | 🔋 | **Puissance des batteries domestiques** (W ou kW) | ➖ | Zendure, Marstek, Victron… |
 | 💶 | **Prix actuel du kWh** (dans votre monnaie) | ✅ | `input_number.prix_kwh`, capteur Tempo / EDF… |
+| 🚗 | **Capteurs de la voiture** (niveau de batterie, SOH, tension, courant, températures…) | ➖ | boîtier OBD / CAN sous ESPHome, intégration du constructeur… |
 
 Sans solaire ni batteries, toute l'énergie est simplement comptée comme venant du réseau.
 
@@ -134,6 +136,24 @@ Pendant une charge, les capteurs `session_*` évoluent en direct ; ensuite ils g
 
 ---
 
+Avec un capteur de niveau de batterie :
+
+| Entité | Description |
+|---|---|
+| `sensor.zoe_niveau_batterie` | Dernier niveau connu, gardé quand la voiture dort (attributs `measured_at`, `estimated`, `readings`) |
+| `sensor.zoe_niveau_vise` | Niveau auquel la prise sera coupée (vide si aucun) |
+| `sensor.zoe_session_niveau_debut` / `_fin` | Niveau au début et à la fin de la charge |
+| `sensor.zoe_session_energie_batterie`, `sensor.zoe_rendement_chargeur` | Énergie entrée dans la batterie et rendement (si la voiture a répondu au moins 90 % de la charge) |
+| `sensor.zoe_charges_partielles` | Charges partielles depuis la dernière complète |
+| `sensor.zoe_charges_partielles_total`, `sensor.zoe_charges_completes` | Compteurs depuis l'installation |
+| `sensor.zoe_derniere_charge_complete` | Date de la dernière charge à 100 % |
+| `sensor.zoe_energie_restante` / `_duree_restante` | Énergie à la prise et durée jusqu'au niveau visé, apprises sur vos charges |
+| `binary_sensor.zoe_charge_complete_conseillee` | Une charge à 100 % est conseillée (attribut `reasons`) |
+
+`binary_sensor.zoe_branchee` existe toujours : branchement confirmé par vous ou par une charge, oublié quand la voiture roule.
+
+---
+
 ## 🖼️ Carte
 
 La carte est chargée automatiquement, rien à ajouter dans les ressources.
@@ -144,6 +164,7 @@ type: custom:ev-charge-card
 entity: binary_sensor.zoe_en_charge
 # title: Zoé            # par défaut : nom affiché de l'intégration
 # image: /local/ma.png  # par défaut : photo choisie dans l'intégration
+# show_battery: true    # batterie de la voiture
 # show_history: true    # historique par période
 # confirm: true         # confirmation avant d'arrêter la charge (le démarrage passe toujours par le choix de l'heure de fin)
 ```
@@ -172,12 +193,39 @@ data:
   entity_id: binary_sensor.zoe_en_charge
 ```
 
+## 🔋 Voiture connectée
+
+Dans **Configurer → Voiture connectée**, choisissez les capteurs que votre voiture fournit. Seul le **niveau de batterie** est nécessaire pour les fonctions ci-dessous.
+
+- **Niveau voulu** : la prise est coupée quand il est atteint. Avec une heure de fin, le premier atteint arrête la charge. À 100 %, la voiture finit d'elle-même.
+- **Voiture qui dort** : ses capteurs peuvent devenir indisponibles, le dernier relevé reste affiché avec son heure. Si elle se tait plus de 3 minutes en pleine charge, le niveau est **estimé** avec l'énergie de la prise (indiquez la capacité dans les réglages avancés ; sinon elle est apprise après une charge de 10 % ou plus). Sans capacité connue, la charge ne peut pas s'arrêter au niveau voulu tant que la voiture ne répond pas.
+- **Charge à 100 % conseillée** : après 10 charges partielles ou 30 jours, au choix. Ces seuils sont **indicatifs**, ce n'est pas une consigne de constructeur : suivez d'abord la notice de votre véhicule.
+
+```yaml
+action: ev_charge_tracker.start_charge
+data:
+  entity_id: binary_sensor.zoe_en_charge
+  target_soc: 80             # facultatif, 100 = charge complète
+  end_time: "06:30"          # facultatif
+  require_plugged: true      # facultatif : refuse si le branchement n'est pas confirmé
+```
+
+Autres actions : `set_target_soc`, `cancel_target_soc`, `set_plugged` (réponse à « la voiture est-elle branchée ? »).
+Ces entités et actions forment un contrat stable pour un gestionnaire d'énergie ou vos automatisations.
+
+## 📣 Notifications
+
+Dans **Configurer → Notifications**, choisissez où les envoyer (panneau de Home Assistant, téléphone, SMS… plusieurs choix possibles) et quand : début de charge, fin avec le bilan, charge à 100 % conseillée, charge qui n'a pas démarré.
+Une mise à jour depuis la 1.3 n'active rien tant que vous n'avez pas enregistré ce choix.
+
 ## 🔔 Événements
 
 | Événement | Données |
 |---|---|
 | `ev_charge_tracker_session_started` | `name`, `start`, `power`, `sources` (W par source) |
-| `ev_charge_tracker_session_ended` | `name`, `start`, `end`, `duration` (min), `energy`, `reseau`, `solaire`, `batterie` (kWh), `cout`, `economie` (€) |
+| `ev_charge_tracker_session_ended` | `name`, `start`, `end`, `duration` (min), `energy`, `reseau`, `solaire`, `batterie` (kWh), `cout`, `economie` (€), `soc_start`, `soc_end`, `efficiency` (%), `battery_energy` (kWh), `charge_type` (`full`, `partial` ou vide) |
+| `ev_charge_tracker_target_reached` | `name`, `target`, `level`, `estimated` — la prise vient d'être coupée au niveau voulu |
+| `ev_charge_tracker_not_charging` | `name` — prise allumée, mais rien ne charge après 3 minutes |
 | `ev_charge_tracker_end_time_reached` | `name`, `end_time` — la prise vient d'être coupée à l'heure programmée |
 
 Exemple : notification de fin de charge.
