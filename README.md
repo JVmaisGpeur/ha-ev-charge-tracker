@@ -135,7 +135,7 @@ Exemple pour un véhicule nommé « Zoé » (préfixe `zoe`) :
 | `sensor.zoe_session_reseau` / `_solaire` / `_batterie` | Énergie de la session par source (kWh) |
 | `sensor.zoe_session_cout` / `_economie` | Coût et économie de la session (€) |
 | `sensor.zoe_arret_programme` | Heure de coupure programmée de la prise (vide si aucune) |
-| `sensor.zoe_depart_programme` | Heure de début d'une charge programmée (vide si aucune ; attributs `target_soc`, `end_time`, `require_plugged`) |
+| `sensor.zoe_depart_programme` | Heure de début d'une charge programmée (vide si aucune ; attributs `target_soc`, `end_time`, `require_plugged`, et les estimations `energy_kwh`, `duration_min`, `power_w`, vides si inconnues) |
 
 Pendant une charge, les capteurs `session_*` évoluent en direct ; ensuite ils gardent le bilan de la dernière session.
 

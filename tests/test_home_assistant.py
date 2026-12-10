@@ -286,6 +286,13 @@ async def test_charge_programmee(hass):
     assert dt_util.parse_datetime(state.state) == start
     assert state.attributes["target_soc"] == 80 and dt_util.parse_datetime(state.attributes["end_time"]) == end
     assert hass.states.get(MAIN).attributes["scheduled_start"]["target_soc"] == 80
+    # estimations pour un pilote : énergie de 40 à 80 %, durée inconnue tant que la puissance ne l'est pas
+    assert state.attributes["energy_kwh"] > 0 and state.attributes["duration_min"] is None
+    tracker.charge_power = 2000
+    tracker._notify()
+    state = hass.states.get(PLAN)
+    assert state.attributes["power_w"] == 2000
+    assert state.attributes["duration_min"] == round(state.attributes["energy_kwh"] * 30)
     assert tracker.target_soc is None and tracker.stop_at is None  # rien n'est appliqué avant l'heure
     await later(hass, hours=1)
     assert not on

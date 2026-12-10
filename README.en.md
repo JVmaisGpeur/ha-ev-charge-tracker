@@ -135,7 +135,7 @@ Example for a vehicle named “Zoe” (prefix `zoe`). Entity ids keep their Fren
 | `sensor.zoe_session_reseau` / `_solaire` / `_batterie` | Session energy per source (kWh) |
 | `sensor.zoe_session_cout` / `_economie` | Session cost and savings |
 | `sensor.zoe_arret_programme` | Scheduled plug stop time (empty if none) |
-| `sensor.zoe_depart_programme` | Start time of a scheduled charge (empty if none; attributes `target_soc`, `end_time`, `require_plugged`) |
+| `sensor.zoe_depart_programme` | Start time of a scheduled charge (empty if none; attributes `target_soc`, `end_time`, `require_plugged`, and the estimates `energy_kwh`, `duration_min`, `power_w`, empty if unknown) |
 
 While charging, the `session_*` sensors update live; afterwards they keep the last session's summary.
 

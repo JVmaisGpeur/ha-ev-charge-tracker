@@ -16,7 +16,7 @@ from homeassistant.core import CALLBACK_TYPE, callback
 from homeassistant.helpers.event import async_call_later, async_track_point_in_time
 from homeassistant.util import dt as dt_util
 
-from . import schedule
+from . import battery, schedule
 from .const import (
     CONF_OFFPEAK_END,
     CONF_OFFPEAK_START,
@@ -66,6 +66,24 @@ class PlanMixin:
             "end_time": dt_util.as_local(end).isoformat() if end else None,
             "require_plugged": bool(self.plan.get("require_plugged")),
         }
+
+    @property
+    def plan_energy(self) -> float | None:
+        """Énergie estimée à la prise (kWh) pour la charge programmée ; None si inconnue."""
+        if not self.plan:
+            return None
+        goal = self.plan.get("target")
+        value = battery.needed(self.soc, 100.0 if goal is None else goal, self._per_percent)
+        return round(value, 2) if value is not None else None
+
+    @property
+    def plan_minutes(self) -> int | None:
+        """Durée estimée (min), avec la puissance de charge apprise ; bornée par l'heure de fin."""
+        minutes = battery.minutes(self.plan_energy, self.charge_power)
+        start, end = self.plan_start, self.plan_end
+        if minutes is not None and start is not None and end is not None:
+            minutes = min(minutes, round((end - start).total_seconds() / 60))
+        return minutes
 
     @property
     def next_offpeak(self) -> datetime | None:

@@ -237,8 +237,15 @@ class EvPlanSensor(EvChargeEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        plan = self.tracker.scheduled_start or {}
-        return {key: plan.get(key) for key in ("target_soc", "end_time", "require_plugged")}
+        tracker = self.tracker
+        plan = tracker.scheduled_start or {}
+        return {
+            **{key: plan.get(key) for key in ("target_soc", "end_time", "require_plugged")},
+            # Pour un pilote d'énergie : estimations, None si inconnues
+            "energy_kwh": tracker.plan_energy,
+            "duration_min": tracker.plan_minutes,
+            "power_w": tracker.charge_power if tracker.plan else None,
+        }
 
 
 class EvBatterySensor(EvChargeEntity, SensorEntity):
