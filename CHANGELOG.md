@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.0
+- **Heure de début facultative** dans la fenêtre « Démarrer la charge » : maintenant, heures creuses, +1 h, +2 h ou heure précise, avec son bouton « i ». La prise reste coupée jusque-là, puis la charge démarre avec le niveau et l'heure de fin choisis. / Optional start time in the start window: the plug stays off until then, then charging starts with the chosen level and end time.
+- **Charge programmée sur la carte**, avec « Modifier » et « Annuler la programmation ». / Scheduled charge shown on the card, with Edit and Cancel.
+- Programmation **gardée après un redémarrage** ; départ manqué rattrapé au retour, sauf si l'heure de fin est passée. Prise allumée à la main pendant l'attente : la charge démarre avec les mêmes limites. / Survives restarts; missed start caught up unless the end time has passed.
+- **Heures creuses** facultatives dans les réglages avancés (début, fin, tout le week-end), pour le raccourci de la carte. / Optional off-peak hours for the card shortcut.
+- Action `start_charge` : champ `start_time` ; nouvelle action `cancel_scheduled_start` ; capteur `depart_programme` ; évènement `ev_charge_tracker_scheduled_start`. / New field, action, sensor and event for energy managers.
+- Avec une heure de début, l'heure de fin est la première occurrence **après le début**. / With a start time, the end time is the first occurrence after the start.
+- **README en anglais**. / English README.
+
 ## 1.4.0
 - **Voiture connectée** (facultatif) : niveau, SOH, tension, courant, puissance, températures, écart entre modules, autonomie et compteur sur la carte ; dernier relevé gardé quand la voiture dort. / Connected car (optional): battery readings on the card, last reading kept while the car sleeps.
 - **Niveau de charge voulu** : la prise est coupée au niveau choisi, en plus de l'heure de fin ; niveau estimé si la voiture se tait pendant la charge. / Wanted charge level, estimated if the car goes silent.

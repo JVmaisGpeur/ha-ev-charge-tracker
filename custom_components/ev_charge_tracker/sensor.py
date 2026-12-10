@@ -196,6 +196,7 @@ async def async_setup_entry(
 ) -> None:
     tracker = entry.runtime_data
     entities: list[SensorEntity] = [EvChargeSensor(tracker, d) for d in SENSORS]
+    entities.append(EvPlanSensor(tracker))
     if tracker.has_soc:
         entities += [EvChargeSensor(tracker, d) for d in VEHICLE]
         entities.append(EvBatterySensor(tracker))
@@ -220,6 +221,24 @@ class EvChargeSensor(EvChargeEntity, SensorEntity):
             currency = self.hass.config.currency if self.hass else "EUR"
             return EURO if currency == "EUR" else currency
         return self.entity_description.native_unit_of_measurement
+
+
+class EvPlanSensor(EvChargeEntity, SensorEntity):
+    """Charge programmée : heure de début, vide sans programmation."""
+
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(self, tracker: ChargeTracker) -> None:
+        super().__init__(tracker, "sensor", "depart_programme")
+
+    @property
+    def native_value(self) -> datetime | None:
+        return self.tracker.plan_start
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        plan = self.tracker.scheduled_start or {}
+        return {key: plan.get(key) for key in ("target_soc", "end_time", "require_plugged")}
 
 
 class EvBatterySensor(EvChargeEntity, SensorEntity):

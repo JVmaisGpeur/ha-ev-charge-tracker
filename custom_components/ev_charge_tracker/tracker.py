@@ -65,6 +65,7 @@ from .const import (
 )
 
 from .notifications import NotifyMixin
+from .planning import PlanMixin
 from .vehicle import VehicleMixin
 
 _LOGGER = logging.getLogger(__name__)
@@ -92,7 +93,7 @@ def _parse_dt(value: str | None) -> datetime | None:
     return dt_util.parse_datetime(value)
 
 
-class ChargeTracker(VehicleMixin, NotifyMixin):
+class ChargeTracker(VehicleMixin, PlanMixin, NotifyMixin):
     """Calcule les sources, l'énergie, les coûts et les sessions de recharge."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -127,6 +128,7 @@ class ChargeTracker(VehicleMixin, NotifyMixin):
         self._active_since: datetime | None = None
         self._unsubs: list[CALLBACK_TYPE] = []
         self._init_vehicle()
+        self._init_plan()
 
     # ------------------------------------------------------------------
     # Configuration effective (les options remplacent entièrement les données)
@@ -208,6 +210,7 @@ class ChargeTracker(VehicleMixin, NotifyMixin):
         )
         self._check_charging()
         self._arm_stop()
+        self._arm_plan()
 
     async def async_stop(self) -> None:
         for unsub in self._unsubs:
@@ -218,6 +221,9 @@ class ChargeTracker(VehicleMixin, NotifyMixin):
         if self._stop_unsub:
             self._stop_unsub()
             self._stop_unsub = None
+        if self._plan_unsub:
+            self._plan_unsub()
+            self._plan_unsub = None
         self._integrate(dt_util.utcnow())
         await self._store.async_save(self._data())
 
@@ -236,6 +242,7 @@ class ChargeTracker(VehicleMixin, NotifyMixin):
             "charging": self.charging,
             "stop_at": self.stop_at.isoformat() if self.stop_at else None,
             "vehicle": self._vehicle_data(),
+            "plan": self.plan,
         }
 
     def _load(self, data: dict[str, Any]) -> None:
@@ -247,6 +254,8 @@ class ChargeTracker(VehicleMixin, NotifyMixin):
         self._vehicle_load(data.get("vehicle") or {})
         stop_at = _parse_dt(data.get("stop_at"))
         self.stop_at = dt_util.as_utc(stop_at) if stop_at else None
+        plan = data.get("plan")
+        self.plan = plan if isinstance(plan, dict) and plan.get("start") else None
 
     def _schedule_save(self) -> None:
         self._store.async_delay_save(self._data, SAVE_DELAY)
@@ -358,6 +367,7 @@ class ChargeTracker(VehicleMixin, NotifyMixin):
                 self.target_soc = None
             elif new == "on" and old == "off":
                 self._switched_on()
+                self._plan_switched_on()
         self._update(dt_util.utcnow())
 
     @callback

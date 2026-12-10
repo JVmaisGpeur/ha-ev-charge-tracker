@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "ev_charge_tracker"
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 
 STATIC_URL = f"/{DOMAIN}_static"
 CARD_FILENAME = "ev-charge-card.js"
@@ -49,6 +49,10 @@ CONF_FULL_LEVEL = "full_level"
 CONF_MAX_PARTIAL = "max_partial"
 CONF_MAX_DAYS = "max_days"
 CONF_MAX_GAP = "max_gap"
+# Heures creuses (facultatif) : seulement pour le raccourci « Heures creuses » de la carte
+CONF_OFFPEAK_START = "offpeak_start"
+CONF_OFFPEAK_END = "offpeak_end"
+CONF_OFFPEAK_WEEKEND = "offpeak_weekend"
 
 DEFAULT_NAME = "Ma voiture"
 DEFAULT_IMAGE = "vehicle.png"
@@ -73,6 +77,7 @@ EVENT_END_TIME_REACHED = f"{DOMAIN}_end_time_reached"
 
 EVENT_TARGET_REACHED = f"{DOMAIN}_target_reached"
 EVENT_NOT_CHARGING = f"{DOMAIN}_not_charging"
+EVENT_SCHEDULED_START = f"{DOMAIN}_scheduled_start"
 
 # Services
 SERVICE_SET_TARGET = "set_target_soc"
@@ -85,6 +90,8 @@ ATTR_REQUIRE_PLUGGED = "require_plugged"
 SERVICE_SET_END_TIME = "set_end_time"
 SERVICE_CANCEL_END_TIME = "cancel_end_time"
 ATTR_END_TIME = "end_time"
+SERVICE_CANCEL_START = "cancel_scheduled_start"
+ATTR_START_TIME = "start_time"
 
 # Sources : clé courte utilisée dans les relevés de session
 SOURCES = ("reseau", "solaire", "batterie")

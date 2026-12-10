@@ -22,11 +22,13 @@ from .const import (
     ATTR_END_TIME,
     ATTR_PLUGGED,
     ATTR_REQUIRE_PLUGGED,
+    ATTR_START_TIME,
     ATTR_TARGET,
     CARD_FILENAME,
     CONF_PLUG_SWITCH,
     DOMAIN,
     SERVICE_CANCEL_END_TIME,
+    SERVICE_CANCEL_START,
     SERVICE_CANCEL_TARGET,
     SERVICE_SET_PLUGGED,
     SERVICE_SET_TARGET,
@@ -35,6 +37,7 @@ from .const import (
     STATIC_URL,
     VERSION,
 )
+from . import schedule
 from .tracker import ChargeTracker
 
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR]
@@ -106,16 +109,32 @@ def _async_register_services(hass: HomeAssistant) -> None:
     async def _cancel_target(call: ServiceCall) -> None:
         _tracker_for(hass, call.data[ATTR_ENTITY_ID]).clear_target()
 
+    async def _cancel_start(call: ServiceCall) -> None:
+        _tracker_for(hass, call.data[ATTR_ENTITY_ID]).cancel_start()
+
     async def _set_plugged(call: ServiceCall) -> None:
         _tracker_for(hass, call.data[ATTR_ENTITY_ID], False).set_plugged(call.data[ATTR_PLUGGED])
 
     async def _start_charge(call: ServiceCall) -> None:
-        """Démarre une charge ; tout est vérifié avant de toucher à la prise."""
+        """Démarre (ou programme) une charge ; tout est vérifié avant de toucher à la prise."""
         tracker = _tracker_for(hass, call.data[ATTR_ENTITY_ID])
         if call.data[ATTR_REQUIRE_PLUGGED] and not tracker.plugged:
             raise ServiceValidationError(f"{tracker.display_name} n'est pas confirmée branchée")
         target = call.data.get(ATTR_TARGET, 100)
         _check_target(tracker, target)
+        now = dt_util.now()
+        try:
+            start = schedule.resolve_start(now, call.data.get(ATTR_START_TIME))
+        except ValueError as err:
+            raise ServiceValidationError(
+                "L'heure de début doit être dans les 7 prochains jours"
+            ) from err
+        if start is not None:
+            end = schedule.resolve_end(now, start, call.data.get(ATTR_END_TIME))
+            tracker.schedule_start(start, target, end, call.data[ATTR_REQUIRE_PLUGGED])
+            return
+        # Démarrage immédiat : remplace une éventuelle programmation
+        tracker.cancel_start()
         # Sans niveau ni heure : charge complète, sans reste d'une programmation précédente
         tracker.set_target(target)
         if (when := call.data.get(ATTR_END_TIME)) is not None:
@@ -136,12 +155,15 @@ def _async_register_services(hass: HomeAssistant) -> None:
         (SERVICE_SET_TARGET, _set_target, {vol.Required(ATTR_TARGET): level}),
         (SERVICE_CANCEL_TARGET, _cancel_target, {}),
         (SERVICE_SET_PLUGGED, _set_plugged, {vol.Required(ATTR_PLUGGED): cv.boolean}),
+        (SERVICE_CANCEL_START, _cancel_start, {}),
         (
             SERVICE_START_CHARGE,
             _start_charge,
             {
                 vol.Optional(ATTR_TARGET): level,
                 vol.Optional(ATTR_END_TIME): cv.time,
+                # « 23:00 » (prochaine occurrence) ou une date complète
+                vol.Optional(ATTR_START_TIME): vol.Any(cv.time, cv.datetime),
                 vol.Optional(ATTR_REQUIRE_PLUGGED, default=False): cv.boolean,
             },
         ),

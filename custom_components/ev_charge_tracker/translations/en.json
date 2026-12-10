@@ -76,7 +76,10 @@
               "max_partial": "Suggest 100% after",
               "max_days": "Suggest 100% after a delay of",
               "max_gap": "Suggest 100% if the module gap reaches",
-              "full_level": "Full charge from"
+              "full_level": "Full charge from",
+              "offpeak_start": "Off-peak start",
+              "offpeak_end": "Off-peak end",
+              "offpeak_weekend": "Whole weekend off-peak"
             },
             "data_description": {
               "threshold": "Above this power the plug is considered charging.",
@@ -87,7 +90,10 @@
               "max_partial": "Number of partial charges (0 = never). Indicative, not a manufacturer rule.",
               "max_days": "Days since the last full charge, if there were partial ones (0 = never).",
               "max_gap": "Measured with the battery at rest (0 = never).",
-              "full_level": "Level from which a charge counts as full."
+              "full_level": "Level from which a charge counts as full.",
+              "offpeak_start": "Optional. Used by the card's “Off-peak” shortcut. The price is still read from the price sensor.",
+              "offpeak_end": "Optional. The range may cross midnight (for example 23:00 to 06:00).",
+              "offpeak_weekend": "Tick if Saturday and Sunday are entirely off-peak."
             }
           },
           "notifications": {
@@ -186,7 +192,10 @@
               "max_partial": "Suggest 100% after",
               "max_days": "Suggest 100% after a delay of",
               "max_gap": "Suggest 100% if the module gap reaches",
-              "full_level": "Full charge from"
+              "full_level": "Full charge from",
+              "offpeak_start": "Off-peak start",
+              "offpeak_end": "Off-peak end",
+              "offpeak_weekend": "Whole weekend off-peak"
             },
             "data_description": {
               "threshold": "Above this power the plug is considered charging.",
@@ -197,7 +206,10 @@
               "max_partial": "Number of partial charges (0 = never). Indicative, not a manufacturer rule.",
               "max_days": "Days since the last full charge, if there were partial ones (0 = never).",
               "max_gap": "Measured with the battery at rest (0 = never).",
-              "full_level": "Level from which a charge counts as full."
+              "full_level": "Level from which a charge counts as full.",
+              "offpeak_start": "Optional. Used by the card's “Off-peak” shortcut. The price is still read from the price sensor.",
+              "offpeak_end": "Optional. The range may cross midnight (for example 23:00 to 06:00).",
+              "offpeak_weekend": "Tick if Saturday and Sunday are entirely off-peak."
             }
           },
           "notifications": {
@@ -290,6 +302,9 @@
       },
       "arret_programme": {
         "name": "Scheduled stop"
+      },
+      "depart_programme": {
+        "name": "Scheduled start"
       },
       "niveau_batterie": {
         "name": "Battery level"
@@ -394,7 +409,7 @@
     },
     "start_charge": {
       "name": "Start a charge",
-      "description": "Turns the plug on with an optional level and end time: whichever comes first stops it.",
+      "description": "Turns the plug on now or at the chosen start time, with an optional level and end time: whichever comes first stops it.",
       "fields": {
         "entity_id": {
           "name": "Vehicle",
@@ -408,9 +423,23 @@
           "name": "End time",
           "description": "Time to turn the plug off."
         },
+        "start_time": {
+          "name": "Start time",
+          "description": "Optional. A time (next occurrence) or a full date, within 7 days. Until then, the plug stays off."
+        },
         "require_plugged": {
           "name": "Require plugged in",
           "description": "Refuses to start unless confirmed plugged in."
+        }
+      }
+    },
+    "cancel_scheduled_start": {
+      "name": "Cancel scheduled charge",
+      "description": "Cancels the chosen start time; the plug stays off.",
+      "fields": {
+        "entity_id": {
+          "name": "Vehicle",
+          "description": "The vehicle's “Charging” sensor."
         }
       }
     }

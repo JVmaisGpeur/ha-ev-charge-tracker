@@ -1,8 +1,10 @@
 # 🔌 Suivi de recharge VE — Home Assistant
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/)
-![Version](https://img.shields.io/badge/version-1.4.0-blue)
+![Version](https://img.shields.io/badge/version-1.5.0-blue)
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.1%2B-41BDF5)
+
+🇫🇷 Français · 🇬🇧 [English](README.en.md)
 
 Suivez chaque recharge de votre véhicule électrique branché sur une **prise connectée** :
 d'où vient l'énergie (**réseau**, **panneaux solaires**, **batteries domestiques**), combien elle a **coûté**
@@ -25,6 +27,7 @@ il fonctionne avec n'importe quel véhicule dont la recharge passe par une prise
 - **Carte Lovelace incluse**, chargée automatiquement :
   - photo de votre véhicule (animée pendant la charge) et son nom ;
   - bouton **Démarrer / Arrêter la charge** avec **demande de confirmation** ;
+  - **heure de début facultative** (maintenant, heures creuses, +1 h, +2 h ou heure précise) : la prise reste coupée jusque-là, puis la charge démarre toute seule ;
   - **heure de fin facultative** au démarrage (+1 h, +2 h, +4 h ou heure précise) pour couper la charge avant son terme, modifiable pendant la charge ;
   - camembert des sources, coût, économie ;
   - historique : aujourd'hui, hier, ce mois, mois dernier, cette année, année dernière.
@@ -109,6 +112,7 @@ actions:
 | Seuil de détection | Puissance au-dessus de laquelle la prise est « en charge ». | 50 W |
 | Délai avant début | Temps au-dessus du seuil avant d'ouvrir une session. | 30 s |
 | Délai avant fin | Temps sous le seuil avant de clôturer la session. | 300 s |
+| Heures creuses (début, fin, tout le week-end) | Facultatif, dans les réglages avancés : fait apparaître le bouton « Heures creuses » de la carte. La plage peut passer minuit (23:00 → 06:00). | vide |
 
 Tout est modifiable ensuite via **Configurer** : **nom affiché**, **photo**, capteurs et réglages.
 
@@ -131,6 +135,7 @@ Exemple pour un véhicule nommé « Zoé » (préfixe `zoe`) :
 | `sensor.zoe_session_reseau` / `_solaire` / `_batterie` | Énergie de la session par source (kWh) |
 | `sensor.zoe_session_cout` / `_economie` | Coût et économie de la session (€) |
 | `sensor.zoe_arret_programme` | Heure de coupure programmée de la prise (vide si aucune) |
+| `sensor.zoe_depart_programme` | Heure de début d'une charge programmée (vide si aucune ; attributs `target_soc`, `end_time`, `require_plugged`) |
 
 Pendant une charge, les capteurs `session_*` évoluent en direct ; ensuite ils gardent le bilan de la dernière session.
 
@@ -166,7 +171,7 @@ entity: binary_sensor.zoe_en_charge
 # image: /local/ma.png  # par défaut : photo choisie dans l'intégration
 # show_battery: true    # batterie de la voiture
 # show_history: true    # historique par période
-# confirm: true         # confirmation avant d'arrêter la charge (le démarrage passe toujours par le choix de l'heure de fin)
+# confirm: true         # confirmation avant d'arrêter la charge (le démarrage passe toujours par le choix du niveau et des heures)
 ```
 
 ---
@@ -193,6 +198,38 @@ data:
   entity_id: binary_sensor.zoe_en_charge
 ```
 
+## ⏰ Heure de début : charge programmée
+
+Dans la fenêtre **Démarrer la charge**, le bloc **Heure de début** est facultatif :
+
+- **Maintenant** (par défaut) : la charge démarre tout de suite, comme avant.
+- **Heures creuses** : début des prochaines heures creuses, si vous les avez indiquées dans **Configurer → Réglages avancés**. Pendant les heures creuses, le bouton vaut « maintenant ».
+- **+1 h**, **+2 h** ou une **heure précise**.
+
+Si l'heure choisie est plus tard, **la prise reste coupée jusque-là** (elle est coupée si elle était allumée). À l'heure dite, l'intégration applique le niveau voulu et l'heure de fin, puis allume la prise. Une heure de fin « avant » l'heure de début compte pour le lendemain (début 23 h, fin 6 h → 6 h le lendemain).
+
+La carte affiche alors « Charge programmée à 23 h 00 · jusqu'à 80 % · fin à 6 h 00 (demain) », avec **Modifier** et **Annuler la programmation**.
+
+- Fonctionne **navigateur fermé** et **survit à un redémarrage** de Home Assistant. Si Home Assistant était arrêté à l'heure prévue, la charge démarre au redémarrage, sauf si l'heure de fin est passée ou si le retard dépasse 12 heures.
+- Allumer la prise vous-même pendant l'attente démarre la charge tout de suite, **avec le même niveau et la même heure de fin**.
+- À l'heure du début, la charge ne part pas si le branchement était exigé et n'est plus confirmé (la voiture a roulé), ou si la batterie est déjà au niveau voulu. Une prise qui ne répond pas est réessayée chaque minute pendant 30 minutes. Dans ces cas, vous êtes prévenu (notification « La charge n'a pas démarré », si vous l'avez choisie).
+
+```yaml
+action: ev_charge_tracker.start_charge
+data:
+  entity_id: binary_sensor.zoe_en_charge
+  start_time: "23:00"        # facultatif : aujourd'hui, ou demain si l'heure est passée ;
+                             # ou une date complète « 2026-01-17T00:00:00 » (7 jours au plus)
+  end_time: "06:00"          # facultatif : première occurrence après le début
+  target_soc: 80             # facultatif
+```
+
+```yaml
+action: ev_charge_tracker.cancel_scheduled_start
+data:
+  entity_id: binary_sensor.zoe_en_charge
+```
+
 ## 🔋 Voiture connectée
 
 Dans **Configurer → Voiture connectée**, choisissez les capteurs que votre voiture fournit. Seul le **niveau de batterie** est nécessaire pour les fonctions ci-dessous.
@@ -207,10 +244,11 @@ data:
   entity_id: binary_sensor.zoe_en_charge
   target_soc: 80             # facultatif, 100 = charge complète
   end_time: "06:30"          # facultatif
+  start_time: "23:00"        # facultatif : voir « Heure de début »
   require_plugged: true      # facultatif : refuse si le branchement n'est pas confirmé
 ```
 
-Autres actions : `set_target_soc`, `cancel_target_soc`, `set_plugged` (réponse à « la voiture est-elle branchée ? »).
+Autres actions : `set_target_soc`, `cancel_target_soc`, `set_plugged` (réponse à « la voiture est-elle branchée ? »), `cancel_scheduled_start`.
 Ces entités et actions forment un contrat stable pour un gestionnaire d'énergie ou vos automatisations.
 
 ## 📣 Notifications
@@ -227,6 +265,7 @@ Une mise à jour depuis la 1.3 n'active rien tant que vous n'avez pas enregistr�
 | `ev_charge_tracker_target_reached` | `name`, `target`, `level`, `estimated` — la prise vient d'être coupée au niveau voulu |
 | `ev_charge_tracker_not_charging` | `name` — prise allumée, mais rien ne charge après 3 minutes |
 | `ev_charge_tracker_end_time_reached` | `name`, `end_time` — la prise vient d'être coupée à l'heure programmée |
+| `ev_charge_tracker_scheduled_start` | `name`, `start`, `started` (vrai / faux), `reason` (`not_plugged`, `target_reached`, `switch_error`, `end_passed`, `too_late` ; vide si démarrée) — heure de début d'une charge programmée |
 
 Exemple : notification de fin de charge.
 
@@ -256,7 +295,9 @@ actions:
 
 **Le solaire est compté la nuit / le réseau reste à 0 ?** Vérifiez la convention de signe et cochez « Inverser » si besoin.
 
-**Les données survivent-elles à un redémarrage ?** Oui : cumuls et sessions sont enregistrés et restaurés, et une charge en cours au moment du redémarrage continue.
+**Les données survivent-elles à un redémarrage ?** Oui : cumuls et sessions sont enregistrés et restaurés, et une charge en cours au moment du redémarrage continue. Une charge programmée aussi.
+
+**Mon offre a deux plages d'heures creuses ?** Le bouton « Heures creuses » ne connaît qu'une plage par jour (plus le week-end) : pour l'autre, choisissez l'heure précise.
 
 **Je passe d'un package YAML aux mêmes noms d'entités ?** Supprimez d'abord le package et ses entités orphelines, puis ajoutez l'intégration avec le même nom :
 les identifiants, l'historique et les statistiques sont conservés, et les derniers cumuls sont repris automatiquement.

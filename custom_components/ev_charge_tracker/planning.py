@@ -1,0 +1,241 @@
+"""Charge programmée : la prise reste coupée jusqu'à l'heure de début choisie.
+
+Complète le moteur (tracker.py). À l'heure dite, le niveau voulu et l'heure de fin
+sont appliqués, puis la prise est allumée. La programmation est enregistrée avec le
+reste et réarmée après un redémarrage.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+import logging
+from typing import Any
+
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.core import CALLBACK_TYPE, callback
+from homeassistant.helpers.event import async_call_later, async_track_point_in_time
+from homeassistant.util import dt as dt_util
+
+from . import schedule
+from .const import (
+    CONF_OFFPEAK_END,
+    CONF_OFFPEAK_START,
+    CONF_OFFPEAK_WEEKEND,
+    CONF_PLUG_SWITCH,
+    EVENT_SCHEDULED_START,
+)
+
+_LOGGER = logging.getLogger(__name__)
+
+RETRY_S = 60
+
+
+def _time(value: Any):
+    return dt_util.parse_time(value) if isinstance(value, str) and value else None
+
+
+class PlanMixin:
+    """Partie « charge programmée » du ChargeTracker."""
+
+    def _init_plan(self) -> None:
+        # {"start": ISO UTC, "target": % ou None (100 %), "end": ISO UTC ou None, "require_plugged": bool}
+        self.plan: dict[str, Any] | None = None
+        self._plan_unsub: CALLBACK_TYPE | None = None
+        self._plan_retry_until: datetime | None = None
+        self._plan_running = False
+
+    # -- Lecture ---------------------------------------------------------
+    @property
+    def plan_start(self) -> datetime | None:
+        return dt_util.parse_datetime(self.plan["start"]) if self.plan else None
+
+    @property
+    def plan_end(self) -> datetime | None:
+        end = (self.plan or {}).get("end")
+        return dt_util.parse_datetime(end) if end else None
+
+    @property
+    def scheduled_start(self) -> dict[str, Any] | None:
+        """Programmation lisible (heures locales), pour la carte et un pilote."""
+        if not self.plan:
+            return None
+        end = self.plan_end
+        return {
+            "start": dt_util.as_local(self.plan_start).isoformat(),
+            "target_soc": self.plan.get("target"),
+            "end_time": dt_util.as_local(end).isoformat() if end else None,
+            "require_plugged": bool(self.plan.get("require_plugged")),
+        }
+
+    @property
+    def next_offpeak(self) -> datetime | None:
+        cfg = self.cfg
+        return schedule.next_offpeak(
+            dt_util.now(),
+            _time(cfg.get(CONF_OFFPEAK_START)),
+            _time(cfg.get(CONF_OFFPEAK_END)),
+            bool(cfg.get(CONF_OFFPEAK_WEEKEND, False)),
+        )
+
+    # -- Programmer / annuler --------------------------------------------
+    @callback
+    def schedule_start(
+        self, start: datetime, target: float, end: datetime | None, require_plugged: bool
+    ) -> None:
+        """Programme la charge ; la prise est coupée si elle était allumée."""
+        self.plan = {
+            "start": dt_util.as_utc(start).isoformat(),
+            "target": None if target >= 100 else float(target),
+            "end": dt_util.as_utc(end).isoformat() if end else None,
+            "require_plugged": require_plugged,
+        }
+        self._plan_retry_until = None
+        switch = self.cfg.get(CONF_PLUG_SWITCH)
+        state = self.hass.states.get(switch) if switch else None
+        if state is not None and state.state == "on":
+            self.hass.async_create_task(
+                self.hass.services.async_call("switch", "turn_off", {"entity_id": switch}, blocking=True)
+            )
+        self._arm_plan()
+        self._notify()
+        self._schedule_save()
+
+    @callback
+    def cancel_start(self) -> None:
+        self._drop_plan()
+        self._notify()
+        self._schedule_save()
+
+    @callback
+    def _drop_plan(self) -> None:
+        self.plan = None
+        self._plan_retry_until = None
+        if self._plan_unsub:
+            self._plan_unsub()
+            self._plan_unsub = None
+
+    # -- Armement --------------------------------------------------------
+    @callback
+    def _arm_plan(self) -> None:
+        """Au démarrage ou après une programmation : attend l'heure, ou rattrape un départ manqué."""
+        if self._plan_unsub:
+            self._plan_unsub()
+            self._plan_unsub = None
+        start = self.plan_start
+        if start is None:
+            return
+        now = dt_util.utcnow()
+        if start > now:
+            self._plan_unsub = async_track_point_in_time(self.hass, self._handle_plan_time, start)
+            return
+        if (reason := schedule.check_missed(now, start, self.plan_end)) is not None:
+            _LOGGER.info("%s : départ programmé manqué (%s), abandon", self.display_name, reason)
+            self._plan_failed(reason)
+            return
+        self.hass.async_create_task(self._async_run_plan())
+
+    @callback
+    def _handle_plan_time(self, _now: datetime) -> None:
+        self._plan_unsub = None
+        self.hass.async_create_task(self._async_run_plan())
+
+    # -- Départ ----------------------------------------------------------
+    async def _async_run_plan(self) -> None:
+        if not self.plan or self._plan_running:
+            return
+        self._plan_running = True
+        try:
+            await self._async_try_plan()
+        finally:
+            self._plan_running = False
+
+    async def _async_try_plan(self) -> None:
+        plan = dict(self.plan)
+        now = dt_util.utcnow()
+        end = self.plan_end
+        if end is not None and end <= now:
+            self._plan_failed("end_passed")
+            return
+        if plan.get("require_plugged") and not self.plugged:
+            self._plan_failed("not_plugged")
+            return
+        target = plan.get("target")
+        level = self.soc
+        if target is not None and level is not None and level >= target:
+            self._plan_failed("target_reached")
+            return
+        switch = self.cfg.get(CONF_PLUG_SWITCH)
+        state = self.hass.states.get(switch) if switch else None
+        if state is not None and state.state == "on":
+            # Déjà allumée (par exemple par une automatisation) : on applique les limites
+            self._apply_plan()
+            return
+        if self._plan_retry_until is None:
+            self._plan_retry_until = max(now, self.plan_start) + schedule.RETRY_FOR
+        error: str | None = None
+        if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            error = "indisponible"
+        else:
+            self._apply_plan(fire=False)  # retire la programmation avant d'allumer
+            try:
+                await self.hass.services.async_call(
+                    "switch", "turn_on", {"entity_id": switch}, blocking=True
+                )
+            except Exception as err:  # noqa: BLE001 - nouvel essai ci-dessous
+                error = str(err)
+                self.plan = plan  # remise en attente
+                self.target_soc = None
+                self._clear_stop()
+        if error is None:
+            self._fire_plan(True, None, plan)
+            return
+        if now + timedelta(seconds=RETRY_S) < self._plan_retry_until and (end is None or end > now):
+            _LOGGER.warning("%s : prise impossible à allumer (%s), nouvel essai dans 1 min", self.display_name, error)
+            self._plan_unsub = async_call_later(self.hass, RETRY_S, self._handle_plan_time)
+            return
+        self._plan_failed("switch_error")
+
+    @callback
+    def _apply_plan(self, fire: bool = True) -> None:
+        """La charge commence : le niveau voulu et l'heure de fin prennent effet."""
+        plan, end = self.plan, self.plan_end
+        if not plan:
+            return
+        if fire:
+            self._fire_plan(True, None)
+        self._drop_plan()
+        self.target_soc = plan.get("target")
+        if end is not None:
+            self.set_stop(end)
+        else:
+            self._clear_stop()
+        self._changed()
+
+    @callback
+    def _plan_failed(self, reason: str) -> None:
+        self._fire_plan(False, reason)
+        self._drop_plan()
+        self.send("not_charging", reason)
+        self._notify()
+        self._schedule_save()
+
+    @callback
+    def _fire_plan(self, started: bool, reason: str | None, plan: dict[str, Any] | None = None) -> None:
+        plan = plan or self.plan or {}
+        start = dt_util.parse_datetime(plan["start"]) if plan.get("start") else None
+        self.hass.bus.async_fire(
+            EVENT_SCHEDULED_START,
+            {
+                "entry_id": self.entry.entry_id,
+                "name": self.display_name,
+                "start": dt_util.as_local(start).isoformat() if start else None,
+                "started": started,
+                "reason": reason,
+            },
+        )
+
+    @callback
+    def _plan_switched_on(self) -> None:
+        """Prise allumée à la main pendant l'attente : la charge programmée démarre plus tôt."""
+        if self.plan and not self._plan_running:
+            self._apply_plan()

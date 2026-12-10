@@ -102,12 +102,14 @@ async def test_assistant(hass, caplog):
     assert "vehicle" not in entry.data and "advanced" not in entry.data
     r = await hass.config_entries.options.async_init(entry.entry_id)
     voluptuous_serialize.convert(r["data_schema"], custom_serializer=cv.custom_serializer)
-    opts = {**flat, "vehicle": {}, "notifications": {"notify_targets": []}, "advanced": {**adv, "default_target": 70}}
+    opts = {**flat, "vehicle": {}, "notifications": {"notify_targets": []},
+            "advanced": {**adv, "default_target": 70, "offpeak_start": "23:00:00", "offpeak_end": "06:00:00"}}
     opts.pop("name")
     r = await hass.config_entries.options.async_configure(r["flow_id"], opts)
     assert r["type"] is FlowResultType.CREATE_ENTRY, r
     await hass.async_block_till_done()
     assert entry.options["default_target"] == 70 and not entry.runtime_data.has_soc
+    assert entry.options["offpeak_start"] == "23:00:00" and entry.runtime_data.next_offpeak
     assert not [x.getMessage() for x in caplog.records if x.levelname == "ERROR"]
 
 
@@ -250,3 +252,173 @@ async def test_sans_notification(hass):
     await begin(hass, tracker)
     await finish(hass, tracker)
     assert not panel
+
+
+# ----------------------------------------------------------------------
+# Charge programmée (1.5.0)
+# ----------------------------------------------------------------------
+PLAN = "sensor.exemple_depart_programme"
+
+
+async def later(hass, **delta):
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(**delta))
+    await hass.async_block_till_done()
+
+
+def in_two_hours():
+    return (dt_util.now() + timedelta(hours=2)).replace(second=0, microsecond=0)
+
+
+async def test_charge_programmee(hass):
+    """La prise est coupée, attend l'heure, puis démarre avec le niveau et l'heure de fin."""
+    tracker = await setup(hass, {**OLD, **CAR})
+    await put(hass, SW, "on")
+    off = async_mock_service(hass, "switch", "turn_off")
+    on = async_mock_service(hass, "switch", "turn_on")
+    events = async_capture_events(hass, "ev_charge_tracker_scheduled_start")
+    start = in_two_hours()
+    end = start + timedelta(hours=3)
+    await call(hass, "start_charge", target_soc=80, start_time=start.isoformat(), end_time=end.strftime("%H:%M"))
+    await hass.async_block_till_done()
+    assert len(off) == 1 and not on  # prise coupée en attendant
+    await put(hass, SW, "off")
+    state = hass.states.get(PLAN)
+    assert dt_util.parse_datetime(state.state) == start
+    assert state.attributes["target_soc"] == 80 and dt_util.parse_datetime(state.attributes["end_time"]) == end
+    assert hass.states.get(MAIN).attributes["scheduled_start"]["target_soc"] == 80
+    assert tracker.target_soc is None and tracker.stop_at is None  # rien n'est appliqué avant l'heure
+    await later(hass, hours=1)
+    assert not on
+    await later(hass, hours=2, seconds=5)
+    assert len(on) == 1
+    assert tracker.target_soc == 80 and tracker.stop_at == dt_util.as_utc(end)
+    assert events[-1].data["started"] is True and events[-1].data["reason"] is None
+    assert hass.states.get(PLAN).state == "unknown" and tracker.plan is None
+
+
+async def test_fin_le_lendemain(hass):
+    """Fin à une heure « avant » le début : c'est le lendemain."""
+    tracker = await setup(hass, {**OLD, **CAR})
+    start = in_two_hours()
+    end = start - timedelta(minutes=30)
+    await call(hass, "start_charge", start_time=start.isoformat(), end_time=end.strftime("%H:%M"))
+    assert tracker.plan_end == dt_util.as_utc(end + timedelta(days=1))
+    assert tracker.plan["target"] is None  # 100 % : la voiture finit d'elle-même
+
+
+async def test_programmation_annulee(hass):
+    tracker = await setup(hass, {**OLD, **CAR})
+    on = async_mock_service(hass, "switch", "turn_on")
+    await call(hass, "start_charge", target_soc=80, start_time=in_two_hours().isoformat())
+    assert tracker.plan
+    await call(hass, "cancel_scheduled_start")
+    await later(hass, hours=3)
+    assert not on and tracker.plan is None and hass.states.get(PLAN).state == "unknown"
+
+
+async def test_demarrage_immediat_remplace(hass):
+    tracker = await setup(hass, {**OLD, **CAR})
+    on = async_mock_service(hass, "switch", "turn_on")
+    await call(hass, "start_charge", target_soc=80, start_time=in_two_hours().isoformat())
+    await call(hass, "start_charge", target_soc=70)
+    assert len(on) == 1 and tracker.plan is None and tracker.target_soc == 70
+    await later(hass, hours=3)
+    assert len(on) == 1
+
+
+async def test_programmation_refusee(hass):
+    """Mêmes contrôles qu'un démarrage immédiat ; rien n'est programmé."""
+    tracker = await setup(hass, {**OLD, **CAR})
+    start = in_two_hours().isoformat()
+    with pytest.raises(ServiceValidationError):
+        await call(hass, "start_charge", target_soc=30, start_time=start)
+    with pytest.raises(ServiceValidationError):
+        await call(hass, "start_charge", start_time=start, require_plugged=True)
+    with pytest.raises(ServiceValidationError):
+        await call(hass, "start_charge", start_time=(dt_util.now() + timedelta(days=9)).isoformat())
+    assert tracker.plan is None
+
+
+async def test_programmation_apres_redemarrage(hass):
+    tracker = await setup(hass, {**OLD, **CAR})
+    on = async_mock_service(hass, "switch", "turn_on")
+    start = in_two_hours()
+    await call(hass, "start_charge", target_soc=80, start_time=start.isoformat(), end_time="23:59")
+    entry_id = tracker.entry.entry_id
+    assert await hass.config_entries.async_reload(entry_id)
+    await hass.async_block_till_done()
+    tracker = hass.config_entries.async_get_entry(entry_id).runtime_data
+    assert tracker.plan_start == dt_util.as_utc(start) and tracker.plan["target"] == 80
+    assert dt_util.parse_datetime(hass.states.get(PLAN).state) == start
+    await later(hass, hours=2, seconds=5)
+    assert len(on) == 1 and tracker.target_soc == 80
+
+
+async def test_depart_manque(hass):
+    """Home Assistant arrêté à l'heure du début : démarrage au retour, sauf si la fin est passée."""
+    tracker = await setup(hass, {**OLD, **CAR})
+    on = async_mock_service(hass, "switch", "turn_on")
+    events = async_capture_events(hass, "ev_charge_tracker_scheduled_start")
+    now = dt_util.utcnow()
+    tracker.plan = {"start": (now - timedelta(minutes=40)).isoformat(), "target": 80,
+                    "end": (now + timedelta(hours=4)).isoformat(), "require_plugged": False}
+    tracker._arm_plan()
+    await hass.async_block_till_done()
+    assert len(on) == 1 and tracker.target_soc == 80 and events[-1].data["started"]
+    tracker.plan = {"start": (now - timedelta(hours=8)).isoformat(), "target": 80,
+                    "end": (now - timedelta(hours=1)).isoformat(), "require_plugged": False}
+    tracker._arm_plan()
+    await hass.async_block_till_done()
+    assert len(on) == 1 and tracker.plan is None
+    assert events[-1].data == {**events[-1].data, "started": False, "reason": "end_passed"}
+
+
+async def test_voiture_partie_avant_le_debut(hass):
+    """Branchement exigé : la voiture a roulé, la charge ne part pas et on est prévenu."""
+    tracker = await setup(hass, {**OLD, **CAR, "notify_targets": ["notify.persistent_notification"]})
+    panel = async_mock_service(hass, "notify", "persistent_notification")
+    on = async_mock_service(hass, "switch", "turn_on")
+    events = async_capture_events(hass, "ev_charge_tracker_scheduled_start")
+    await call(hass, "set_plugged", plugged=True)
+    await call(hass, "start_charge", target_soc=80, start_time=in_two_hours().isoformat(), require_plugged=True)
+    await put(hass, ODO, 1012, "km")
+    assert not tracker.plugged
+    await later(hass, hours=2, seconds=5)
+    assert not on and tracker.plan is None
+    assert events[-1].data["reason"] == "not_plugged"
+    assert "no longer confirmed" in panel[-1].data["message"]
+
+
+async def test_prise_allumee_a_la_main(hass):
+    """Pendant l'attente, allumer la prise démarre la charge programmée plus tôt, avec ses limites."""
+    tracker = await setup(hass, {**OLD, **CAR})
+    on = async_mock_service(hass, "switch", "turn_on")
+    async_mock_service(hass, "switch", "turn_off")
+    start = in_two_hours()
+    await call(hass, "start_charge", target_soc=80, start_time=start.isoformat(),
+               end_time=(start + timedelta(hours=1)).strftime("%H:%M"))
+    await put(hass, SW, "on")
+    assert tracker.plan is None and tracker.target_soc == 80 and tracker.stop_at
+    await later(hass, hours=2, seconds=5)
+    assert not on
+
+
+async def test_prise_indisponible_au_depart(hass):
+    """La prise ne répond pas : nouvel essai chaque minute."""
+    tracker = await setup(hass, {**OLD, **CAR})
+    on = async_mock_service(hass, "switch", "turn_on")
+    events = async_capture_events(hass, "ev_charge_tracker_scheduled_start")
+    await call(hass, "start_charge", target_soc=80, start_time=in_two_hours().isoformat())
+    await put(hass, SW, "unavailable")
+    await later(hass, hours=2, seconds=5)
+    assert not on and tracker.plan and not events
+    await put(hass, SW, "off")
+    await later(hass, hours=2, seconds=70)
+    assert len(on) == 1 and tracker.plan is None and events[-1].data["started"]
+
+
+async def test_heures_creuses_reglees(hass):
+    await setup(hass, {**OLD, "offpeak_start": "23:00:00", "offpeak_end": "06:00:00", "offpeak_weekend": True})
+    nxt = dt_util.parse_datetime(hass.states.get(MAIN).attributes["next_offpeak"])
+    assert nxt is not None and nxt - dt_util.now() <= timedelta(days=1)
+    assert hass.states.get(MAIN).attributes["scheduled_start"] is None

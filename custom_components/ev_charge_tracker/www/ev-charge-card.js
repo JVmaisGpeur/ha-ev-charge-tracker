@@ -9,7 +9,7 @@
  * confirm: true        (facultatif — demander confirmation avant d'arrêter la charge)
  */
 const DOMAIN = "ev_charge_tracker";
-const CARD_VERSION = "1.4.0";
+const CARD_VERSION = "1.5.0";
 
 const SOURCES = [
   { key: "solaire", label: "src_solaire", icon: "mdi:solar-power-variant", color: "#f5b301" },
@@ -17,7 +17,7 @@ const SOURCES = [
   { key: "reseau", label: "src_reseau", icon: "mdi:transmission-tower", color: "#3f6fd8" },
 ];
 
-const HELP_KEYS = ["plugged", "target", "end", "battery", "care", "session", "history"];
+const HELP_KEYS = ["plugged", "target", "begin", "end", "scheduled", "battery", "care", "session", "history"];
 
 const READINGS = [
   { key: "soh", icon: "mdi:battery-heart-variant", unit: "%", digits: 0 },
@@ -87,7 +87,13 @@ const I18N = {
     target_both: "Le premier atteint, niveau ou heure, arrête la charge.", already: "La batterie est déjà à ce niveau.",
     eta: "encore {d} environ", plugged_q: "Voiture branchée ?", plugged_yes: "Voiture branchée", say_yes: "Oui, branchée", say_no: "Débranchée",
     soc_change: "Batterie", efficiency: "Rendement du chargeur",
+    start_time: "Heure de début", now: "Maintenant", offpeak: "Heures creuses", offpeak_now: "Heures creuses (maintenant)",
+    starts_at: "La charge démarrera {t}. D'ici là, la prise reste coupée.", starts_now: "La charge démarre tout de suite.",
+    yes_plan: "Oui, programmer", scheduled: "Charge programmée {t}", sched_level: "jusqu'à {v} %", sched_end: "fin {t}",
+    cancel_plan: "Annuler la programmation", at: "à {t}", on_day: "{d} à {t}",
     help: {
+      begin: "Par défaut, la charge démarre tout de suite. Choisissez une heure plus tard, par exemple en heures creuses : la prise reste coupée jusque-là, puis la charge démarre toute seule avec le niveau et l'heure de fin choisis. Cela fonctionne navigateur fermé et après un redémarrage de Home Assistant. Le bouton « Heures creuses » apparaît si vous les avez indiquées dans les réglages avancés de l'intégration.",
+      scheduled: "La prise reste coupée jusqu'à l'heure de début, puis la charge démarre toute seule. « Modifier » rouvre les choix ; « Annuler la programmation » laisse la prise coupée. Si vous allumez la prise vous-même avant, la charge démarre tout de suite avec le même niveau et la même heure de fin. Si Home Assistant est arrêté à l'heure prévue, la charge démarre au redémarrage, sauf si l'heure de fin est déjà passée.",
       plugged: "Dit si la voiture est prête à être rechargée. Une charge le confirme toute seule ; c'est oublié dès que la voiture roule ou si la prise s'allume sans rien charger. Un pilote d'énergie peut s'en servir avant de lancer une charge.",
       target: "La prise est coupée quand la batterie atteint ce niveau. Si la voiture ne répond plus pendant la charge, le niveau est estimé avec l'énergie passée par la prise, si la capacité est connue. 80 % ménage la batterie au quotidien ; 100 % laisse la voiture finir seule.",
       end: "La prise est coupée à cette heure, même si la charge n'est pas finie. Fonctionne navigateur fermé.",
@@ -134,7 +140,13 @@ const I18N = {
     target_both: "Level or time: whichever comes first stops the charge.", already: "The battery is already at this level.",
     eta: "about {d} left", plugged_q: "Is the car plugged in?", plugged_yes: "Car plugged in", say_yes: "Yes, plugged in", say_no: "Unplugged",
     soc_change: "Battery", efficiency: "Charger efficiency",
+    start_time: "Start time", now: "Now", offpeak: "Off-peak", offpeak_now: "Off-peak (now)",
+    starts_at: "Charging will start {t}. Until then, the plug stays off.", starts_now: "Charging starts right away.",
+    yes_plan: "Yes, schedule", scheduled: "Charge scheduled {t}", sched_level: "up to {v}%", sched_end: "ends {t}",
+    cancel_plan: "Cancel the schedule", at: "at {t}", on_day: "on {d} at {t}",
     help: {
+      begin: "By default, charging starts right away. Pick a later time, for example off-peak: the plug stays off until then, and charging starts by itself with the chosen level and end time. Works with the browser closed and after a Home Assistant restart. The “Off-peak” button shows up if you entered off-peak hours in the integration's advanced settings.",
+      scheduled: "The plug stays off until the start time, then charging starts by itself. “Edit” reopens the choices; “Cancel the schedule” keeps the plug off. If you turn the plug on yourself earlier, charging starts right away with the same level and end time. If Home Assistant is stopped at the planned time, charging starts when it restarts, unless the end time has already passed.",
       plugged: "Tells whether the car is ready to charge. A charge confirms it by itself; it is forgotten as soon as the car moves, or if the plug turns on and nothing charges. An energy manager can use it before starting a charge.",
       target: "The plug is turned off when the battery reaches this level. If the car goes silent while charging, the level is estimated from the plug's energy, provided the capacity is known. 80% is gentler for daily use; 100% lets the car finish by itself.",
       end: "The plug is turned off at this time, even if charging is not finished. Works with the browser closed.",
@@ -169,6 +181,7 @@ class EvChargeCard extends HTMLElement {
     this._editEnd = false;
     this._endTime = "";
     this._target = 100;
+    this._start = { kind: "now", value: "" };
     this._help = null;
     this._error = null;
     this._images = {};
@@ -315,6 +328,7 @@ class EvChargeCard extends HTMLElement {
     const b = this._hass.states[this._id("niveau_batterie")];
     const extra = [
       m && m.attributes.end_time, m && m.attributes.target_soc, m && m.attributes.plugged,
+      m && JSON.stringify(m.attributes.scheduled_start), m && m.attributes.next_offpeak,
       b && b.state, b && JSON.stringify(b.attributes.readings), b && b.attributes.measured_at, b && b.attributes.estimated,
     ];
     ids.push(this._id("charges_partielles"), this._id("derniere_charge_complete"), this._id("duree_restante"),
@@ -369,6 +383,7 @@ class EvChargeCard extends HTMLElement {
       this._confirm = "on";
       this._endTime = "";
       this._target = 100;
+      this._start = { kind: "now", value: "" };
       this._armTimer();
       this._render();
       return;
@@ -402,6 +417,28 @@ class EvChargeCard extends HTMLElement {
       this._confirm = action;
       this._endTime = "";
       this._target = this._defaultTarget();
+      this._start = { kind: "now", value: "" };
+      if (action === "on") this._prefillPlan();
+      this._armTimer();
+      this._render();
+      return;
+    }
+    if (ev.target.closest("[data-edit-plan]")) {
+      this._confirm = "on";
+      this._prefillPlan();
+      this._armTimer();
+      this._render();
+      return;
+    }
+    if (ev.target.closest("[data-cancel-plan]")) {
+      this._guard(() => this._service("cancel_scheduled_start", {}));
+      return;
+    }
+    const begin = ev.target.closest("[data-begin]");
+    if (begin) {
+      const kind = begin.dataset.begin;
+      if (kind === "now" || kind === "offpeak") this._start = { kind, value: "" };
+      else this._start = { kind: "time", value: this._inMinutes(Number(kind)) };
       this._armTimer();
       this._render();
       return;
@@ -412,9 +449,9 @@ class EvChargeCard extends HTMLElement {
     }
     const quick = ev.target.closest("[data-quick]");
     if (quick) {
-      const d = new Date(Date.now() + Number(quick.dataset.quick) * 60000);
-      d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5, 0, 0);
-      this._endTime = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+      // « +1 h » compte à partir du début choisi, pas de maintenant
+      const base = this._startDate() || new Date();
+      this._endTime = this._inMinutes(Number(quick.dataset.quick), base);
       this._armTimer();
       this._render();
       return;
@@ -468,6 +505,12 @@ class EvChargeCard extends HTMLElement {
       if (rerender) this._render();
       return;
     }
+    if (t && t.dataset && t.dataset.starttime !== undefined) {
+      this._start = t.value ? { kind: "time", value: t.value } : { kind: "now", value: "" };
+      this._armTimer();
+      if (rerender) this._render();
+      return;
+    }
     if (!t || !t.dataset || t.dataset.endtime === undefined) return;
     this._endTime = t.value || "";
     this._armTimer();
@@ -504,6 +547,8 @@ class EvChargeCard extends HTMLElement {
     if (action !== "on") return this._guard(() => this._switch(action));
     const data = { target_soc: this._hasSoc() ? this._target : 100 };
     if (endTime) data.end_time = endTime;
+    const start = this._startValue();
+    if (start) data.start_time = start;
     return this._guard(() => this._service("start_charge", data));
   }
 
@@ -544,6 +589,76 @@ class EvChargeCard extends HTMLElement {
     return this._hass.callService("switch", action === "on" ? "turn_on" : "turn_off", { entity_id: sw });
   }
 
+  _plan() {
+    return (this._main && this._main.attributes.scheduled_start) || null;
+  }
+
+  _hhmm(d) {
+    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  }
+
+  _inMinutes(minutes, base = new Date()) {
+    const d = new Date(base.getTime() + minutes * 60000);
+    d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5, 0, 0);
+    return this._hhmm(d);
+  }
+
+  // Prochaine occurrence de « HH:MM » strictement après « after »
+  _nextAt(hhmm, after = new Date()) {
+    const [h, m] = hhmm.split(":").map(Number);
+    const d = new Date(after.getTime());
+    d.setHours(h, m, 0, 0);
+    if (d <= after) d.setDate(d.getDate() + 1);
+    return d;
+  }
+
+  _offpeakDate() {
+    const iso = this._main && this._main.attributes.next_offpeak;
+    return iso ? new Date(iso) : null;
+  }
+
+  _offpeakNow() {
+    const d = this._offpeakDate();
+    return !!d && d.getTime() - Date.now() < 60000;
+  }
+
+  // Date de début choisie, ou null pour « maintenant »
+  _startDate() {
+    const s = this._start;
+    if (s.kind === "offpeak") return this._offpeakNow() ? null : this._offpeakDate();
+    if (s.kind === "keep") return new Date(s.value);
+    if (s.kind === "time" && s.value) return this._nextAt(s.value);
+    return null;
+  }
+
+  // Valeur envoyée à start_charge : heure, date complète, ou rien (maintenant)
+  _startValue() {
+    const s = this._start;
+    if (s.kind === "time") return s.value;
+    if (s.kind === "keep") return s.value;
+    if (s.kind === "offpeak" && !this._offpeakNow()) return this._main.attributes.next_offpeak;
+    return "";
+  }
+
+  _prefillPlan() {
+    const plan = this._plan();
+    if (!plan) return;
+    this._start = { kind: "keep", value: plan.start };
+    this._target = this._hasSoc() ? plan.target_soc || 100 : 100;
+    this._endTime = plan.end_time ? this._hhmm(new Date(plan.end_time)) : "";
+  }
+
+  // « à 23 h 00 », « à 6 h 00 (demain) », « samedi à 0 h 00 »
+  _whenLabel(d) {
+    const time = this._lang.startsWith("fr") ? this._hhmm(d).replace(":", " h ") : this._hhmm(d);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const days = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - today) / 86400000);
+    if (days <= 0) return this._t("at", { t: time });
+    if (days === 1) return `${this._t("at", { t: time })}${this._t("tomorrow")}`;
+    return this._t("on_day", { d: d.toLocaleDateString(this._lang, { weekday: "long" }), t: time });
+  }
+
   _endTimeValue() {
     const iso = this._main && this._main.attributes.end_time;
     if (!iso) return null;
@@ -551,13 +666,48 @@ class EvChargeCard extends HTMLElement {
     return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   }
 
-  _endTimeLabel(hhmm) {
+  _endTimeLabel(hhmm, after = null) {
     if (!hhmm) return "";
     const [h, m] = hhmm.split(":").map(Number);
-    const now = new Date();
-    const tomorrow = h * 60 + m <= now.getHours() * 60 + now.getMinutes();
+    const ref = after || new Date();
     const time = this._lang.startsWith("fr") ? hhmm.replace(":", " h ") : hhmm;
+    if (after) return this._whenLabel(this._nextAt(hhmm, ref)).replace(/^(à|at) /, "");
+    const tomorrow = h * 60 + m <= ref.getHours() * 60 + ref.getMinutes();
     return `${time}${tomorrow ? this._t("tomorrow") : ""}`;
+  }
+
+  _startPicker() {
+    const s = this._start;
+    const offpeak = this._offpeakDate();
+    const chip = (attr, label, active) =>
+      `<button class="chip-btn ${active ? "active" : ""}" ${attr}>${label}</button>`;
+    const start = this._startDate();
+    const timeValue = s.kind === "time" ? s.value : s.kind === "keep" ? this._hhmm(new Date(s.value)) : "";
+    return `<div class="endtime">
+      <div class="endtime-title"><ha-icon icon="mdi:clock-start"></ha-icon>${this._t("start_time")} <span class="soft">${this._t("optional")}</span> ${this._ib("begin")}</div>
+      ${this._bubble("begin")}
+      <div class="chips">
+        ${chip('data-begin="now"', this._t("now"), !start && s.kind !== "offpeak")}
+        ${offpeak ? chip('data-begin="offpeak"', this._t(this._offpeakNow() ? "offpeak_now" : "offpeak"), s.kind === "offpeak") : ""}
+        ${chip('data-begin="60"', "+1 h", false)}
+        ${chip('data-begin="120"', "+2 h", false)}
+        <input class="time-input" type="time" step="300" data-starttime value="${timeValue}" aria-label="${this._t("start_time")}">
+      </div>
+      <div class="hint">${start ? this._t("starts_at", { t: this._whenLabel(start) }) : this._t("starts_now")}</div>
+    </div>`;
+  }
+
+  _planLine() {
+    const plan = this._plan();
+    if (!plan) return "";
+    const parts = [this._t("scheduled", { t: `<b>${this._whenLabel(new Date(plan.start))}</b>` })];
+    if (plan.target_soc) parts.push(this._t("sched_level", { v: plan.target_soc }));
+    if (plan.end_time) parts.push(this._t("sched_end", { t: this._whenLabel(new Date(plan.end_time)) }));
+    return `<div class="endline"><ha-icon icon="mdi:clock-start"></ha-icon>
+        <span>${parts.join(" · ")}</span>
+        <button class="link" data-edit-plan>${this._t("edit")}</button>
+        <button class="link" data-cancel-plan>${this._t("cancel_plan")}</button>${this._ib("scheduled")}</div>
+      ${this._bubble("scheduled")}`;
   }
 
   _ib(key) {
@@ -674,7 +824,7 @@ class EvChargeCard extends HTMLElement {
         ${chip('data-quick="240"', "+4 h", false)}
         <input class="time-input" type="time" step="300" data-endtime value="${v}">
       </div>
-      <div class="hint">${v ? this._t("cut_at", { t: this._endTimeLabel(v) }) : this._target < 100 ? "" : this._t("full_charge")}</div>
+      <div class="hint">${v ? this._t("cut_at", { t: this._endTimeLabel(v, this._confirm === "on" ? this._startDate() : null) }) : this._target < 100 ? "" : this._t("full_charge")}</div>
       ${v && this._target < 100 ? `<div class="hint">${this._t("target_both")}</div>` : ""}
     </div>`;
   }
@@ -694,10 +844,10 @@ class EvChargeCard extends HTMLElement {
         : this._t("q_start", { name: title });
       return `<div class="confirm ${stop ? "stop" : "start"}">
         <div class="confirm-head"><ha-icon icon="mdi:help-circle-outline"></ha-icon><span class="confirm-text">${question}</span></div>
-        ${stop ? "" : this._targetPicker() + this._timePicker()}
+        ${stop ? "" : this._targetPicker() + this._startPicker() + this._timePicker()}
         <div class="confirm-actions">
           <button class="btn ghost" data-cancel>${this._t("cancel")}</button>
-          <button class="btn ${stop ? "stop" : "start"}" data-confirm>${stop ? this._t("yes_stop") : this._t("yes_start")}</button>
+          <button class="btn ${stop ? "stop" : "start"}" data-confirm>${stop ? this._t("yes_stop") : this._startDate() ? this._t("yes_plan") : this._t("yes_start")}</button>
         </div>
       </div>${error}`;
     }
@@ -731,7 +881,7 @@ class EvChargeCard extends HTMLElement {
     return `<button class="control ${on ? "stop" : "start"}" data-ask="${on ? "off" : "on"}" ${unavailable ? "disabled" : ""}>
       <ha-icon icon="${unavailable ? "mdi:power-plug-off-outline" : icon}"></ha-icon>
       <span>${unavailable ? this._t("unavailable") : label}</span>
-    </button>${endLine}${this._pluggedLine(live)}${error}`;
+    </button>${endLine}${on ? "" : this._planLine()}${this._pluggedLine(live)}${error}`;
   }
 
   // ------------------------------------------------------------------

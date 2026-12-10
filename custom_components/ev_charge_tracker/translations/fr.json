@@ -76,7 +76,10 @@
               "max_partial": "Conseiller 100 % après",
               "max_days": "Conseiller 100 % au bout de",
               "max_gap": "Conseiller 100 % si l'écart entre modules atteint",
-              "full_level": "Charge complète à partir de"
+              "full_level": "Charge complète à partir de",
+              "offpeak_start": "Début des heures creuses",
+              "offpeak_end": "Fin des heures creuses",
+              "offpeak_weekend": "Tout le week-end en heures creuses"
             },
             "data_description": {
               "threshold": "Au-dessus de cette puissance, la prise est considérée en charge.",
@@ -87,7 +90,10 @@
               "max_partial": "Nombre de charges partielles (0 = jamais). Seuil indicatif, pas une consigne du constructeur.",
               "max_days": "Jours depuis la dernière charge complète, s'il y a eu des charges partielles (0 = jamais).",
               "max_gap": "Mesuré batterie au repos (0 = jamais).",
-              "full_level": "Niveau à partir duquel une charge compte comme complète."
+              "full_level": "Niveau à partir duquel une charge compte comme complète.",
+              "offpeak_start": "Facultatif. Sert au raccourci « Heures creuses » de la carte. Le prix reste lu dans le capteur de prix.",
+              "offpeak_end": "Facultatif. La plage peut passer minuit (par exemple de 23:00 à 06:00).",
+              "offpeak_weekend": "Cochez si le samedi et le dimanche sont entièrement en heures creuses."
             }
           },
           "notifications": {
@@ -186,7 +192,10 @@
               "max_partial": "Conseiller 100 % après",
               "max_days": "Conseiller 100 % au bout de",
               "max_gap": "Conseiller 100 % si l'écart entre modules atteint",
-              "full_level": "Charge complète à partir de"
+              "full_level": "Charge complète à partir de",
+              "offpeak_start": "Début des heures creuses",
+              "offpeak_end": "Fin des heures creuses",
+              "offpeak_weekend": "Tout le week-end en heures creuses"
             },
             "data_description": {
               "threshold": "Au-dessus de cette puissance, la prise est considérée en charge.",
@@ -197,7 +206,10 @@
               "max_partial": "Nombre de charges partielles (0 = jamais). Seuil indicatif, pas une consigne du constructeur.",
               "max_days": "Jours depuis la dernière charge complète, s'il y a eu des charges partielles (0 = jamais).",
               "max_gap": "Mesuré batterie au repos (0 = jamais).",
-              "full_level": "Niveau à partir duquel une charge compte comme complète."
+              "full_level": "Niveau à partir duquel une charge compte comme complète.",
+              "offpeak_start": "Facultatif. Sert au raccourci « Heures creuses » de la carte. Le prix reste lu dans le capteur de prix.",
+              "offpeak_end": "Facultatif. La plage peut passer minuit (par exemple de 23:00 à 06:00).",
+              "offpeak_weekend": "Cochez si le samedi et le dimanche sont entièrement en heures creuses."
             }
           },
           "notifications": {
@@ -290,6 +302,9 @@
       },
       "arret_programme": {
         "name": "Arrêt programmé"
+      },
+      "depart_programme": {
+        "name": "Départ programmé"
       },
       "niveau_batterie": {
         "name": "Niveau de batterie"
@@ -394,7 +409,7 @@
     },
     "start_charge": {
       "name": "Démarrer une charge",
-      "description": "Allume la prise, avec un niveau et une heure de fin facultatifs : le premier atteint arrête la charge.",
+      "description": "Allume la prise maintenant ou à l'heure de début choisie, avec un niveau et une heure de fin facultatifs : le premier atteint arrête la charge.",
       "fields": {
         "entity_id": {
           "name": "Véhicule",
@@ -408,9 +423,23 @@
           "name": "Heure de fin",
           "description": "Heure à laquelle couper la prise."
         },
+        "start_time": {
+          "name": "Heure de début",
+          "description": "Facultatif. Une heure (prochaine occurrence) ou une date complète, dans les 7 jours. Jusque-là, la prise reste coupée."
+        },
         "require_plugged": {
           "name": "Exiger le branchement",
           "description": "Refuse de démarrer si le branchement n'est pas confirmé."
+        }
+      }
+    },
+    "cancel_scheduled_start": {
+      "name": "Annuler la charge programmée",
+      "description": "Annule l'heure de début choisie ; la prise reste coupée.",
+      "fields": {
+        "entity_id": {
+          "name": "Véhicule",
+          "description": "Capteur « En charge » du véhicule."
         }
       }
     }

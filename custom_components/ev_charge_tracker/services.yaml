@@ -82,7 +82,21 @@ start_charge:
       example: "06:30"
       selector:
         time:
+    start_time:
+      required: false
+      example: "23:00"
+      selector:
+        time:
     require_plugged:
       required: false
       selector:
         boolean:
+cancel_scheduled_start:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          filter:
+            integration: ev_charge_tracker
+            domain: binary_sensor

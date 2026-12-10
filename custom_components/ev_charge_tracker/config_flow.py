@@ -22,6 +22,9 @@ from .const import (
     CONF_MAX_DAYS,
     CONF_MAX_GAP,
     CONF_MAX_PARTIAL,
+    CONF_OFFPEAK_END,
+    CONF_OFFPEAK_START,
+    CONF_OFFPEAK_WEEKEND,
     CONF_VEHICLE_CHARGING,
     CONF_VEHICLE_INVERT,
     DEFAULT_CAPACITY,
@@ -102,6 +105,9 @@ def _advanced_schema() -> vol.Schema:
             vol.Required(CONF_MAX_DAYS, default=DEFAULT_MAX_DAYS): _number(365, "d"),
             vol.Required(CONF_MAX_GAP, default=DEFAULT_MAX_GAP): _number(1000, "mV"),
             vol.Required(CONF_FULL_LEVEL, default=DEFAULT_FULL_LEVEL): _number(100, "%", 80),
+            vol.Optional(CONF_OFFPEAK_START): selector.TimeSelector(),
+            vol.Optional(CONF_OFFPEAK_END): selector.TimeSelector(),
+            vol.Optional(CONF_OFFPEAK_WEEKEND, default=False): _BOOL,
         }
     )
 
