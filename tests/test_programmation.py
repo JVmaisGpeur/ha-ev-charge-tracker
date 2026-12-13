@@ -79,7 +79,12 @@ def test_plage_de_jour():
 def test_prochaines_heures_creuses():
     assert s.next_offpeak(WED, *HC, True) == WED.replace(hour=23, minute=0)
     late = WED.replace(hour=23, minute=30)
-    assert s.next_offpeak(late, *HC, True) == late  # on y est déjà
+    # on y est déjà : le début de la plage, qui ne change pas d'une mesure à l'autre
+    assert s.next_offpeak(late, *HC, True) == WED.replace(hour=23, minute=0)
+    assert s.next_offpeak(late + timedelta(hours=3), *HC, True) == WED.replace(hour=23, minute=0)
+    # week-end seul, dimanche soir : samedi 0 h
+    sunday = datetime(2026, 1, 18, 22, 0, tzinfo=TZ)
+    assert s.next_offpeak(sunday, None, None, True) == datetime(2026, 1, 17, 0, 0, tzinfo=TZ)
     # vendredi 10 h : 23 h le soir même
     fri = datetime(2026, 1, 16, 10, 0, tzinfo=TZ)
     assert s.next_offpeak(fri, *HC, True) == fri.replace(hour=23)

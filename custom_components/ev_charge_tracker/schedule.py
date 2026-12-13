@@ -59,20 +59,24 @@ def in_offpeak(moment: datetime, start: time | None, end: time | None, weekend: 
 
 
 def next_offpeak(now: datetime, start: time | None, end: time | None, weekend: bool) -> datetime | None:
-    """Début des prochaines heures creuses ; « now » si on y est déjà ; None si non réglées."""
+    """Début des prochaines heures creuses ; None si non réglées.
+
+    Pendant les heures creuses : leur dernier début connu, déjà passé. La valeur reste donc
+    la même toute la plage, au lieu de changer (et d'être enregistrée) à chaque mesure.
+    """
     daily = start is not None and end is not None and start != end
     if not daily and not weekend:
         return None
-    if in_offpeak(now, start, end, weekend):
-        return now
     midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
     candidates = []
-    for days in range(8):
+    for days in range(-2, 8):
         day = midnight + timedelta(days=days)
         if daily:
             candidates.append(day.replace(hour=start.hour, minute=start.minute))
         if weekend and day.weekday() == 5:
             candidates.append(day)
+    if in_offpeak(now, start, end, weekend):
+        return max(c for c in candidates if c <= now)
     return min(c for c in candidates if c > now)
 
 

@@ -12,7 +12,7 @@ pytest.importorskip("pytest_homeassistant_custom_component")
 import voluptuous_serialize  # noqa: E402
 from homeassistant import config_entries  # noqa: E402
 from homeassistant.data_entry_flow import FlowResultType  # noqa: E402
-from homeassistant.exceptions import ServiceValidationError  # noqa: E402
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError  # noqa: E402
 from homeassistant.helpers import config_validation as cv  # noqa: E402
 from homeassistant.setup import async_setup_component  # noqa: E402
 from homeassistant.util import dt as dt_util  # noqa: E402
@@ -422,6 +422,48 @@ async def test_prise_indisponible_au_depart(hass):
     await put(hass, SW, "off")
     await later(hass, hours=2, seconds=70)
     assert len(on) == 1 and tracker.plan is None and events[-1].data["started"]
+
+
+async def test_prise_en_erreur_au_depart(hass):
+    """La prise répond par une erreur : nouvel essai chaque minute, puis la charge démarre."""
+    tracker = await setup(hass, {**OLD, **CAR})
+    calls = []
+
+    async def turn_on(call):
+        calls.append(call)
+        if len(calls) < 3:
+            raise HomeAssistantError("prise injoignable")
+
+    hass.services.async_register("switch", "turn_on", turn_on)
+    start = in_two_hours()
+    await call(hass, "start_charge", target_soc=80, start_time=start.isoformat())
+    await later(hass, hours=2, seconds=5)
+    assert len(calls) == 1 and tracker.plan and tracker.target_soc is None
+    assert hass.states.get(PLAN).state != "unknown"  # toujours programmée
+    for n in (2, 3):
+        await later(hass, hours=2, minutes=2 * n)
+        assert len(calls) == n
+    assert tracker.plan is None and tracker.target_soc == 80
+
+
+async def test_prise_toujours_en_erreur(hass):
+    """Au bout de 30 minutes, la programmation est abandonnée et le dit."""
+    tracker = await setup(hass, {**OLD, **CAR})
+
+    async def turn_on(call):
+        raise HomeAssistantError("prise injoignable")
+
+    hass.services.async_register("switch", "turn_on", turn_on)
+    events = async_capture_events(hass, "ev_charge_tracker_scheduled_start")
+    await call(hass, "start_charge", target_soc=80, start_time=in_two_hours().isoformat())
+    await later(hass, hours=2, seconds=5)
+    assert tracker.plan and not events
+    until = tracker._plan_retry_until
+    await later(hass, hours=2, minutes=4)
+    assert tracker._plan_retry_until == until  # la limite n'est pas repoussée à chaque essai
+    tracker._plan_retry_until = dt_util.utcnow()
+    await later(hass, hours=2, minutes=8)
+    assert tracker.plan is None and events[-1].data["reason"] == "switch_error"
 
 
 async def test_heures_creuses_reglees(hass):

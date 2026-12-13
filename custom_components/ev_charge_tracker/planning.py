@@ -188,8 +188,9 @@ class PlanMixin:
             # Déjà allumée (par exemple par une automatisation) : on applique les limites
             self._apply_plan()
             return
-        if self._plan_retry_until is None:
-            self._plan_retry_until = max(now, self.plan_start) + schedule.RETRY_FOR
+        # Gardé à part : _apply_plan l'efface avec la programmation
+        until = self._plan_retry_until or max(now, self.plan_start) + schedule.RETRY_FOR
+        self._plan_retry_until = until
         error: str | None = None
         if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
             error = "indisponible"
@@ -202,12 +203,14 @@ class PlanMixin:
             except Exception as err:  # noqa: BLE001 - nouvel essai ci-dessous
                 error = str(err)
                 self.plan = plan  # remise en attente
+                self._plan_retry_until = until
                 self.target_soc = None
                 self._clear_stop()
+                self._changed()
         if error is None:
             self._fire_plan(True, None, plan)
             return
-        if now + timedelta(seconds=RETRY_S) < self._plan_retry_until and (end is None or end > now):
+        if now + timedelta(seconds=RETRY_S) < until and (end is None or end > now):
             _LOGGER.warning("%s : prise impossible à allumer (%s), nouvel essai dans 1 min", self.display_name, error)
             self._plan_unsub = async_call_later(self.hass, RETRY_S, self._handle_plan_time)
             return
