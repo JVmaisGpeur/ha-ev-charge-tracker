@@ -117,6 +117,9 @@ def test_plages_lues_dans_le_tarif():
     # relecture pendant la plage : le premier segment commence « maintenant »
     again = s.offpeak_ranges([seg(h(25), h(30), True), seg(h(30), h(36), False)], datetime.fromisoformat, ranges)
     assert again == [(h(22.5), h(30))]
+    # heures du contrat modifiées : la plage à venir prend le nouveau début, même si elle chevauche l'ancienne
+    moved = s.offpeak_ranges([seg(h(20), h(23.5), False), seg(h(23.5), h(31), True)], datetime.fromisoformat, ranges)
+    assert moved == [(h(23.5), h(31))]
     # une ancienne plage sans rapport ne change rien
     later = s.offpeak_ranges([seg(h(36.5), h(38), True)], datetime.fromisoformat, [(h(22.5), h(30))])
     assert later == [(h(36.5), h(38))]

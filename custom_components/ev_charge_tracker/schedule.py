@@ -99,7 +99,7 @@ def offpeak_ranges(
             out[-1] = (out[-1][0], max(out[-1][1], end))
         else:
             out.append((start, end))
-    if out:
+    if out and out[0][0] == parse(segments[0]["debut"]):  # plage déjà commencée à la lecture
         first = out[0][0]
         for start, end in known or []:
             if start <= first <= end:
