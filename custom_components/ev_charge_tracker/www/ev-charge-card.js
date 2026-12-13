@@ -9,7 +9,7 @@
  * confirm: true        (facultatif — demander confirmation avant d'arrêter la charge)
  */
 const DOMAIN = "ev_charge_tracker";
-const CARD_VERSION = "1.5.0";
+const CARD_VERSION = "1.5.1";
 
 const SOURCES = [
   { key: "solaire", label: "src_solaire", icon: "mdi:solar-power-variant", color: "#f5b301" },
@@ -87,12 +87,12 @@ const I18N = {
     target_both: "Le premier atteint, niveau ou heure, arrête la charge.", already: "La batterie est déjà à ce niveau.",
     eta: "encore {d} environ", plugged_q: "Voiture branchée ?", plugged_yes: "Voiture branchée", say_yes: "Oui, branchée", say_no: "Débranchée",
     soc_change: "Batterie", efficiency: "Rendement du chargeur",
-    start_time: "Heure de début", now: "Maintenant", offpeak: "Heures creuses", offpeak_now: "Heures creuses (maintenant)",
+    start_time: "Heure de début", now: "Maintenant", offpeak: "Heures creuses", offpeak_now: "Heures creuses (maintenant)", offpeak_tariff: "Vos heures creuses sont lues dans Tarifs électricité.", offpeak_settings: "Vos heures creuses viennent des réglages avancés du suivi.",
     starts_at: "La charge démarrera {t}. D'ici là, la prise reste coupée.", starts_now: "La charge démarre tout de suite.",
     yes_plan: "Oui, programmer", scheduled: "Charge programmée {t}", sched_level: "jusqu'à {v} %", sched_end: "fin {t}",
     cancel_plan: "Annuler la programmation", at: "à {t}", on_day: "{d} à {t}",
     help: {
-      begin: "Par défaut, la charge démarre tout de suite. Choisissez une heure plus tard, par exemple en heures creuses : la prise reste coupée jusque-là, puis la charge démarre toute seule avec le niveau et l'heure de fin choisis. Cela fonctionne navigateur fermé et après un redémarrage de Home Assistant. Le bouton « Heures creuses » apparaît si vous les avez indiquées dans les réglages avancés de l'intégration.",
+      begin: "Par défaut, la charge démarre tout de suite. Choisissez une heure plus tard, par exemple en heures creuses : la prise reste coupée jusque-là, puis la charge démarre toute seule avec le niveau et l'heure de fin choisis. Cela fonctionne navigateur fermé et après un redémarrage de Home Assistant. Le bouton « Heures creuses » apparaît quand elles sont connues : lues dans l'intégration Tarifs électricité si elle est installée, sinon dans les réglages avancés du suivi.",
       scheduled: "La prise reste coupée jusqu'à l'heure de début, puis la charge démarre toute seule. « Modifier » rouvre les choix ; « Annuler la programmation » laisse la prise coupée. Si vous allumez la prise vous-même avant, la charge démarre tout de suite avec le même niveau et la même heure de fin. Si Home Assistant est arrêté à l'heure prévue, la charge démarre au redémarrage, sauf si l'heure de fin est déjà passée.",
       plugged: "Dit si la voiture est prête à être rechargée. Une charge le confirme toute seule ; c'est oublié dès que la voiture roule ou si la prise s'allume sans rien charger. Un pilote d'énergie peut s'en servir avant de lancer une charge.",
       target: "La prise est coupée quand la batterie atteint ce niveau. Si la voiture ne répond plus pendant la charge, le niveau est estimé avec l'énergie passée par la prise, si la capacité est connue. 80 % ménage la batterie au quotidien ; 100 % laisse la voiture finir seule.",
@@ -140,12 +140,12 @@ const I18N = {
     target_both: "Level or time: whichever comes first stops the charge.", already: "The battery is already at this level.",
     eta: "about {d} left", plugged_q: "Is the car plugged in?", plugged_yes: "Car plugged in", say_yes: "Yes, plugged in", say_no: "Unplugged",
     soc_change: "Battery", efficiency: "Charger efficiency",
-    start_time: "Start time", now: "Now", offpeak: "Off-peak", offpeak_now: "Off-peak (now)",
+    start_time: "Start time", now: "Now", offpeak: "Off-peak", offpeak_now: "Off-peak (now)", offpeak_tariff: "Your off-peak hours are read from Tarifs électricité.", offpeak_settings: "Your off-peak hours come from the tracker's advanced settings.",
     starts_at: "Charging will start {t}. Until then, the plug stays off.", starts_now: "Charging starts right away.",
     yes_plan: "Yes, schedule", scheduled: "Charge scheduled {t}", sched_level: "up to {v}%", sched_end: "ends {t}",
     cancel_plan: "Cancel the schedule", at: "at {t}", on_day: "on {d} at {t}",
     help: {
-      begin: "By default, charging starts right away. Pick a later time, for example off-peak: the plug stays off until then, and charging starts by itself with the chosen level and end time. Works with the browser closed and after a Home Assistant restart. The “Off-peak” button shows up if you entered off-peak hours in the integration's advanced settings.",
+      begin: "By default, charging starts right away. Pick a later time, for example off-peak: the plug stays off until then, and charging starts by itself with the chosen level and end time. Works with the browser closed and after a Home Assistant restart. The “Off-peak” button shows up when off-peak hours are known: read from the Tarifs électricité integration if installed, otherwise from the tracker's advanced settings.",
       scheduled: "The plug stays off until the start time, then charging starts by itself. “Edit” reopens the choices; “Cancel the schedule” keeps the plug off. If you turn the plug on yourself earlier, charging starts right away with the same level and end time. If Home Assistant is stopped at the planned time, charging starts when it restarts, unless the end time has already passed.",
       plugged: "Tells whether the car is ready to charge. A charge confirms it by itself; it is forgotten as soon as the car moves, or if the plug turns on and nothing charges. An energy manager can use it before starting a charge.",
       target: "The plug is turned off when the battery reaches this level. If the car goes silent while charging, the level is estimated from the plug's energy, provided the capacity is known. 80% is gentler for daily use; 100% lets the car finish by itself.",
@@ -328,7 +328,7 @@ class EvChargeCard extends HTMLElement {
     const b = this._hass.states[this._id("niveau_batterie")];
     const extra = [
       m && m.attributes.end_time, m && m.attributes.target_soc, m && m.attributes.plugged,
-      m && JSON.stringify(m.attributes.scheduled_start), m && m.attributes.next_offpeak,
+      m && JSON.stringify(m.attributes.scheduled_start), m && m.attributes.next_offpeak, m && m.attributes.offpeak_source,
       b && b.state, b && JSON.stringify(b.attributes.readings), b && b.attributes.measured_at, b && b.attributes.estimated,
     ];
     ids.push(this._id("charges_partielles"), this._id("derniere_charge_complete"), this._id("duree_restante"),
@@ -686,6 +686,7 @@ class EvChargeCard extends HTMLElement {
     return `<div class="endtime">
       <div class="endtime-title"><ha-icon icon="mdi:clock-start"></ha-icon>${this._t("start_time")} <span class="soft">${this._t("optional")}</span> ${this._ib("begin")}</div>
       ${this._bubble("begin")}
+      ${this._help === "begin" && offpeak ? `<div class="hint">${this._main.attributes.offpeak_source === "tariff" ? this._t("offpeak_tariff") : this._t("offpeak_settings")}</div>` : ""}
       <div class="chips">
         ${chip('data-begin="now"', this._t("now"), !start && s.kind !== "offpeak")}
         ${offpeak ? chip('data-begin="offpeak"', this._t(this._offpeakNow() ? "offpeak_now" : "offpeak"), s.kind === "offpeak") : ""}

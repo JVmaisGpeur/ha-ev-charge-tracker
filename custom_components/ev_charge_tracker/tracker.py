@@ -211,6 +211,7 @@ class ChargeTracker(VehicleMixin, PlanMixin, NotifyMixin):
         self._check_charging()
         self._arm_stop()
         self._arm_plan()
+        self._refresh_offpeak()
 
     async def async_stop(self) -> None:
         for unsub in self._unsubs:
@@ -368,11 +369,16 @@ class ChargeTracker(VehicleMixin, PlanMixin, NotifyMixin):
             elif new == "on" and old == "off":
                 self._switched_on()
                 self._plan_switched_on()
+        elif event.data.get("entity_id") == self.cfg.get(CONF_PRICE):
+            new_state, old_state = event.data.get("new_state"), event.data.get("old_state")
+            if new_state and (old_state is None or new_state.state != old_state.state):
+                self._refresh_offpeak(force=True)  # changement de période ou d'offre
         self._update(dt_util.utcnow())
 
     @callback
     def _handle_tick(self, now: datetime) -> None:
         self._update(now)
+        self._refresh_offpeak()
 
     @callback
     def _update(self, now: datetime) -> None:

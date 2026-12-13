@@ -80,6 +80,39 @@ def next_offpeak(now: datetime, start: time | None, end: time | None, weekend: b
     return min(c for c in candidates if c > now)
 
 
+def offpeak_ranges(
+    segments: list[dict], parse, known: list[tuple[datetime, datetime]] | None = None
+) -> list[tuple[datetime, datetime]]:
+    """Plages creuses (début, fin) des segments de prix à venir, les plages qui se touchent réunies.
+
+    Le premier segment commence à l'heure de la lecture : si la plage en cours est déjà connue
+    (« known »), son début est gardé, pour que la valeur ne change pas à chaque lecture.
+    """
+    out: list[tuple[datetime, datetime]] = []
+    for seg in segments:
+        if not seg.get("heures_creuses"):
+            continue
+        start, end = parse(seg["debut"]), parse(seg["fin"])
+        if start is None or end is None or end <= start:
+            continue
+        if out and start <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], end))
+        else:
+            out.append((start, end))
+    if out:
+        first = out[0][0]
+        for start, end in known or []:
+            if start <= first <= end:
+                out[0] = (start, out[0][1])
+                break
+    return out
+
+
+def next_range(now: datetime, ranges: list[tuple[datetime, datetime]]) -> datetime | None:
+    """Début de la plage en cours (déjà passé) ou de la prochaine ; None sans plage à venir."""
+    return min((start for start, end in ranges if end > now), default=None)
+
+
 def check_missed(now: datetime, start: datetime, end: datetime | None) -> str | None:
     """Départ passé pendant un arrêt : raison d'abandon, ou None pour démarrer tout de suite."""
     if end is not None and end <= now:

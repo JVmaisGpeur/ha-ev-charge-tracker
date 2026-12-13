@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.1
+- **Heures creuses lues dans Tarifs électricité**, si cette intégration est installée : le bouton « Heures creuses » apparaît sans réglage et suit votre contrat (plusieurs plages, week-end, jours fériés, changement d'offre). Les réglages avancés servent seulement sans elle. Le « i » de la carte dit d'où viennent les heures. / Off-peak hours read from the Tarifs électricité integration when installed; the advanced settings are only used without it.
+- Attribut `offpeak_source` (`tariff`, `settings` ou vide) à côté de `next_offpeak`. / New `offpeak_source` attribute.
+
 ## 1.5.0
 - **Heure de début facultative** dans la fenêtre « Démarrer la charge » : maintenant, heures creuses, +1 h, +2 h ou heure précise, avec son bouton « i ». La prise reste coupée jusque-là, puis la charge démarre avec le niveau et l'heure de fin choisis. / Optional start time in the start window: the plug stays off until then, then charging starts with the chosen level and end time.
 - **Charge programmée sur la carte**, avec « Modifier » et « Annuler la programmation ». / Scheduled charge shown on the card, with Edit and Cancel.

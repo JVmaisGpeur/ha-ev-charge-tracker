@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "ev_charge_tracker"
-VERSION = "1.5.0"
+VERSION = "1.5.1"
 
 STATIC_URL = f"/{DOMAIN}_static"
 CARD_FILENAME = "ev-charge-card.js"
@@ -49,10 +49,16 @@ CONF_FULL_LEVEL = "full_level"
 CONF_MAX_PARTIAL = "max_partial"
 CONF_MAX_DAYS = "max_days"
 CONF_MAX_GAP = "max_gap"
-# Heures creuses (facultatif) : seulement pour le raccourci « Heures creuses » de la carte
+# Heures creuses (facultatif, sans Tarifs électricité) : seulement pour le raccourci « Heures creuses » de la carte
 CONF_OFFPEAK_START = "offpeak_start"
 CONF_OFFPEAK_END = "offpeak_end"
 CONF_OFFPEAK_WEEKEND = "offpeak_weekend"
+# ha-tarifs-electricite (facultatif) : heures creuses lues dans son service de prévisions,
+# elles passent avant les réglages ci-dessus
+TARIFF_DOMAIN = "tarifs_electricite"
+TARIFF_SERVICE = "previsions"
+TARIFF_HOURS = 72
+TARIFF_REFRESH_S = 900
 
 DEFAULT_NAME = "Ma voiture"
 DEFAULT_IMAGE = "vehicle.png"

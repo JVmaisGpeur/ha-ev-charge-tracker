@@ -58,6 +58,7 @@ class EvChargingBinarySensor(EvChargeEntity, BinarySensorEntity):
             "plugged": self.tracker.plugged,
             "scheduled_start": self.tracker.scheduled_start,
             "next_offpeak": offpeak.isoformat() if (offpeak := self.tracker.next_offpeak) else None,
+            "offpeak_source": self.tracker.offpeak_source,
         }
 
 

@@ -91,7 +91,7 @@
               "max_days": "Jours depuis la dernière charge complète, s'il y a eu des charges partielles (0 = jamais).",
               "max_gap": "Mesuré batterie au repos (0 = jamais).",
               "full_level": "Niveau à partir duquel une charge compte comme complète.",
-              "offpeak_start": "Facultatif. Sert au raccourci « Heures creuses » de la carte. Le prix reste lu dans le capteur de prix.",
+              "offpeak_start": "Facultatif, inutile avec l'intégration Tarifs électricité, qui les donne. Sert au raccourci « Heures creuses » de la carte. Le prix reste lu dans le capteur de prix.",
               "offpeak_end": "Facultatif. La plage peut passer minuit (par exemple de 23:00 à 06:00).",
               "offpeak_weekend": "Cochez si le samedi et le dimanche sont entièrement en heures creuses."
             }
@@ -207,7 +207,7 @@
               "max_days": "Jours depuis la dernière charge complète, s'il y a eu des charges partielles (0 = jamais).",
               "max_gap": "Mesuré batterie au repos (0 = jamais).",
               "full_level": "Niveau à partir duquel une charge compte comme complète.",
-              "offpeak_start": "Facultatif. Sert au raccourci « Heures creuses » de la carte. Le prix reste lu dans le capteur de prix.",
+              "offpeak_start": "Facultatif, inutile avec l'intégration Tarifs électricité, qui les donne. Sert au raccourci « Heures creuses » de la carte. Le prix reste lu dans le capteur de prix.",
               "offpeak_end": "Facultatif. La plage peut passer minuit (par exemple de 23:00 à 06:00).",
               "offpeak_weekend": "Cochez si le samedi et le dimanche sont entièrement en heures creuses."
             }

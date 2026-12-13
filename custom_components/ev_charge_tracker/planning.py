@@ -13,6 +13,7 @@ from typing import Any
 
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import CALLBACK_TYPE, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_call_later, async_track_point_in_time
 from homeassistant.util import dt as dt_util
 
@@ -22,7 +23,12 @@ from .const import (
     CONF_OFFPEAK_START,
     CONF_OFFPEAK_WEEKEND,
     CONF_PLUG_SWITCH,
+    CONF_PRICE,
     EVENT_SCHEDULED_START,
+    TARIFF_DOMAIN,
+    TARIFF_HOURS,
+    TARIFF_REFRESH_S,
+    TARIFF_SERVICE,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -43,6 +49,10 @@ class PlanMixin:
         self._plan_unsub: CALLBACK_TYPE | None = None
         self._plan_retry_until: datetime | None = None
         self._plan_running = False
+        # Plages creuses lues dans Tarifs électricité, s'il est installé
+        self._tariff_ranges: list[tuple[datetime, datetime]] = []
+        self._tariff_read: datetime | None = None
+        self._tariff_busy = False
 
     # -- Lecture ---------------------------------------------------------
     @property
@@ -86,7 +96,21 @@ class PlanMixin:
         return minutes
 
     @property
+    def _tariff_offpeak(self) -> datetime | None:
+        start = schedule.next_range(dt_util.now(), self._tariff_ranges)
+        return dt_util.as_local(start) if start else None
+
+    @property
+    def offpeak_source(self) -> str | None:
+        """D'où viennent les heures creuses : « tariff », « settings », ou rien."""
+        if self._tariff_offpeak:
+            return "tariff"
+        return "settings" if self.next_offpeak else None
+
+    @property
     def next_offpeak(self) -> datetime | None:
+        if (start := self._tariff_offpeak) is not None:
+            return start
         cfg = self.cfg
         return schedule.next_offpeak(
             dt_util.now(),
@@ -94,6 +118,40 @@ class PlanMixin:
             _time(cfg.get(CONF_OFFPEAK_END)),
             bool(cfg.get(CONF_OFFPEAK_WEEKEND, False)),
         )
+
+    @callback
+    def _refresh_offpeak(self, force: bool = False) -> None:
+        """Relit les heures creuses de Tarifs électricité : au démarrage, au changement de prix, puis tous les quarts d'heure."""
+        if self._tariff_busy or not self.hass.services.has_service(TARIFF_DOMAIN, TARIFF_SERVICE):
+            return
+        now = dt_util.utcnow()
+        if not force and self._tariff_read and (now - self._tariff_read).total_seconds() < TARIFF_REFRESH_S:
+            return
+        self._tariff_busy = True
+        self._tariff_read = now
+        self.entry.async_create_task(self.hass, self._async_read_tariff(), eager_start=False)
+
+    async def _async_read_tariff(self) -> None:
+        data: dict[str, Any] = {"heures": TARIFF_HOURS}
+        # Plusieurs contrats : celui du capteur de prix choisi ; sinon le premier
+        price = er.async_get(self.hass).async_get(self.cfg.get(CONF_PRICE) or "")
+        if price is not None and price.platform == TARIFF_DOMAIN and price.config_entry_id:
+            data["config_entry_id"] = price.config_entry_id
+        before = (self.next_offpeak, self.offpeak_source)
+        try:
+            answer = await self.hass.services.async_call(
+                TARIFF_DOMAIN, TARIFF_SERVICE, data, blocking=True, return_response=True
+            )
+            self._tariff_ranges = schedule.offpeak_ranges(
+                (answer or {}).get("segments") or [], dt_util.parse_datetime, self._tariff_ranges
+            )
+        except Exception as err:  # noqa: BLE001 - facultatif : les plages déjà lues restent valables
+            _LOGGER.debug("%s : heures creuses non lues dans Tarifs électricité (%s)", self.display_name, err)
+            return
+        finally:
+            self._tariff_busy = False
+        if (self.next_offpeak, self.offpeak_source) != before:
+            self._notify()
 
     # -- Programmer / annuler --------------------------------------------
     @callback

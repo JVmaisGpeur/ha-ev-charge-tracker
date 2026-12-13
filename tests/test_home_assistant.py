@@ -14,6 +14,8 @@ from homeassistant import config_entries  # noqa: E402
 from homeassistant.data_entry_flow import FlowResultType  # noqa: E402
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError  # noqa: E402
 from homeassistant.helpers import config_validation as cv  # noqa: E402
+from homeassistant.core import SupportsResponse  # noqa: E402
+from homeassistant.helpers import entity_registry as er  # noqa: E402
 from homeassistant.setup import async_setup_component  # noqa: E402
 from homeassistant.util import dt as dt_util  # noqa: E402
 from pytest_homeassistant_custom_component.common import (  # noqa: E402
@@ -471,3 +473,76 @@ async def test_heures_creuses_reglees(hass):
     nxt = dt_util.parse_datetime(hass.states.get(MAIN).attributes["next_offpeak"])
     assert nxt is not None and nxt - dt_util.now() <= timedelta(days=1)
     assert hass.states.get(MAIN).attributes["scheduled_start"] is None
+
+
+def fake_tariff(hass, hours, calls, broken=None):
+    """Faux service de prévisions : une plage creuse de 8 h qui commence dans « hours » heures."""
+    async def previsions(call):
+        calls.append(dict(call.data))
+        if broken and broken[0]:
+            raise HomeAssistantError("contrat en cours de chargement")
+        now = dt_util.now()
+        start = (now + timedelta(hours=hours[0])).replace(minute=0, second=0, microsecond=0)
+        cut = [(now, start, False), (start, start + timedelta(hours=8), True)] if start > now else [
+            (now, start + timedelta(hours=8), True)]
+        if hours[0] == 99:
+            cut = [(now, now + timedelta(hours=72), False)]
+        return {"segments": [{"debut": a.isoformat(), "fin": b.isoformat(), "heures_creuses": c} for a, b, c in cut]}
+
+    hass.services.async_register("tarifs_electricite", "previsions", previsions, supports_response=SupportsResponse.ONLY)
+
+
+async def test_heures_creuses_lues_dans_tarifs(hass):
+    """Sans aucun réglage : les heures viennent du contrat du capteur de prix choisi."""
+    calls, hours = [], [3]
+    fake_tariff(hass, hours, calls)
+    contract = MockConfigEntry(domain="tarifs_electricite")
+    contract.add_to_hass(hass)
+    price = er.async_get(hass).async_get_or_create(
+        "sensor", "tarifs_electricite", "prix", suggested_object_id="tarif_prix", config_entry=contract)
+    tracker = await setup(hass, {**OLD, "price_entity": price.entity_id})
+    attrs = hass.states.get(MAIN).attributes
+    expected = (dt_util.now() + timedelta(hours=3)).replace(minute=0, second=0, microsecond=0)
+    assert dt_util.parse_datetime(attrs["next_offpeak"]) == expected and attrs["offpeak_source"] == "tariff"
+    assert calls[0] == {"heures": 72, "config_entry_id": contract.entry_id}
+    # pas de relecture à chaque mesure, mais une au changement de prix
+    n = len(calls)
+    await put(hass, P, 1, "W")
+    assert len(calls) == n
+    hours[0] = 5
+    await put(hass, price.entity_id, 0.3)
+    assert len(calls) == n + 1
+    assert tracker.next_offpeak == expected + timedelta(hours=2)
+    # plage en cours : la valeur ne bouge pas d'une lecture à l'autre
+    hours[0] = -1
+    await put(hass, price.entity_id, 0.1)
+    first = tracker.next_offpeak
+    await put(hass, price.entity_id, 0.2)
+    assert tracker.next_offpeak == first <= dt_util.now()
+
+
+async def test_tarifs_passe_avant_les_reglages(hass):
+    calls, hours, broken = [], [3], [False]
+    fake_tariff(hass, hours, calls, broken)
+    manual = {"offpeak_start": "23:00:00", "offpeak_end": "06:00:00"}
+    tracker = await setup(hass, {**OLD, **manual})
+    assert tracker.offpeak_source == "tariff" and calls[0] == {"heures": 72}
+    known = tracker.next_offpeak
+    # Tarifs ne répond plus : les plages déjà lues restent valables
+    broken[0] = True
+    await put(hass, "sensor.prix", 0.3)
+    assert tracker.next_offpeak == known and tracker.offpeak_source == "tariff"
+    # contrat sans heures creuses : les réglages saisis servent
+    broken[0], hours[0] = False, 99
+    await put(hass, "sensor.prix", 0.4)
+    assert tracker.offpeak_source == "settings" and tracker.next_offpeak
+
+
+async def test_tarifs_charge_apres_le_suivi(hass):
+    """Au démarrage de Home Assistant, Tarifs peut arriver après : lu à la mesure suivante."""
+    tracker = await setup(hass, OLD)
+    assert tracker.next_offpeak is None and tracker.offpeak_source is None
+    calls = []
+    fake_tariff(hass, [3], calls)
+    await later(hass, seconds=65)
+    assert calls and hass.states.get(MAIN).attributes["offpeak_source"] == "tariff"

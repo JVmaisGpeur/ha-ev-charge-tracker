@@ -98,6 +98,36 @@ def test_heures_creuses_non_reglees():
     assert s.next_offpeak(WED, time(23, 0), time(23, 0), False) is None
 
 
+def seg(a, b, hc):
+    return {"debut": a.isoformat(), "fin": b.isoformat(), "heures_creuses": hc}
+
+
+def test_plages_lues_dans_le_tarif():
+    """Deux plages par jour, plages voisines réunies, début de la plage en cours gardé."""
+    d = WED.replace(hour=0, minute=0)
+    h = lambda x: d + timedelta(hours=x)  # noqa: E731
+    segs = [seg(h(19), h(22.5), False), seg(h(22.5), h(24), True), seg(h(24), h(30), True),
+            seg(h(30), h(36), False), seg(h(36), h(38), True), seg(h(38), h(48), False)]
+    ranges = s.offpeak_ranges(segs, datetime.fromisoformat)
+    assert ranges == [(h(22.5), h(30)), (h(36), h(38))]
+    assert s.next_range(h(20), ranges) == h(22.5)
+    assert s.next_range(h(25), ranges) == h(22.5)  # en cours : début déjà passé
+    assert s.next_range(h(30), ranges) == h(36)  # à la fin exacte : la suivante
+    assert s.next_range(h(40), ranges) is None
+    # relecture pendant la plage : le premier segment commence « maintenant »
+    again = s.offpeak_ranges([seg(h(25), h(30), True), seg(h(30), h(36), False)], datetime.fromisoformat, ranges)
+    assert again == [(h(22.5), h(30))]
+    # une ancienne plage sans rapport ne change rien
+    later = s.offpeak_ranges([seg(h(36.5), h(38), True)], datetime.fromisoformat, [(h(22.5), h(30))])
+    assert later == [(h(36.5), h(38))]
+
+
+def test_tarif_sans_heures_creuses():
+    assert s.offpeak_ranges([seg(WED, WED + timedelta(days=3), False)], datetime.fromisoformat) == []
+    assert s.offpeak_ranges([], datetime.fromisoformat) == []
+    assert s.next_range(WED, []) is None
+
+
 def test_depart_manque():
     start = WED.replace(hour=23, minute=0)
     assert s.check_missed(start + timedelta(minutes=20), start, None) is None

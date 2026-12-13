@@ -91,7 +91,7 @@
               "max_days": "Days since the last full charge, if there were partial ones (0 = never).",
               "max_gap": "Measured with the battery at rest (0 = never).",
               "full_level": "Level from which a charge counts as full.",
-              "offpeak_start": "Optional. Used by the card's “Off-peak” shortcut. The price is still read from the price sensor.",
+              "offpeak_start": "Optional, not needed with the Tarifs électricité integration, which gives them. Used by the card's “Off-peak” shortcut. The price is still read from the price sensor.",
               "offpeak_end": "Optional. The range may cross midnight (for example 23:00 to 06:00).",
               "offpeak_weekend": "Tick if Saturday and Sunday are entirely off-peak."
             }
@@ -207,7 +207,7 @@
               "max_days": "Days since the last full charge, if there were partial ones (0 = never).",
               "max_gap": "Measured with the battery at rest (0 = never).",
               "full_level": "Level from which a charge counts as full.",
-              "offpeak_start": "Optional. Used by the card's “Off-peak” shortcut. The price is still read from the price sensor.",
+              "offpeak_start": "Optional, not needed with the Tarifs électricité integration, which gives them. Used by the card's “Off-peak” shortcut. The price is still read from the price sensor.",
               "offpeak_end": "Optional. The range may cross midnight (for example 23:00 to 06:00).",
               "offpeak_weekend": "Tick if Saturday and Sunday are entirely off-peak."
             }

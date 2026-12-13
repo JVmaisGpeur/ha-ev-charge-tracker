@@ -1,7 +1,7 @@
 # 🔌 Suivi de recharge VE — Home Assistant
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/)
-![Version](https://img.shields.io/badge/version-1.5.0-blue)
+![Version](https://img.shields.io/badge/version-1.5.1-blue)
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.1%2B-41BDF5)
 
 🇫🇷 Français · 🇬🇧 [English](README.en.md)
@@ -112,7 +112,7 @@ actions:
 | Seuil de détection | Puissance au-dessus de laquelle la prise est « en charge ». | 50 W |
 | Délai avant début | Temps au-dessus du seuil avant d'ouvrir une session. | 30 s |
 | Délai avant fin | Temps sous le seuil avant de clôturer la session. | 300 s |
-| Heures creuses (début, fin, tout le week-end) | Facultatif, dans les réglages avancés : fait apparaître le bouton « Heures creuses » de la carte. La plage peut passer minuit (23:00 → 06:00). | vide |
+| Heures creuses (début, fin, tout le week-end) | Facultatif, dans les réglages avancés : fait apparaître le bouton « Heures creuses » de la carte. Inutile avec [Tarifs électricité](https://github.com/JVmaisGpeur/ha-tarifs-electricite), qui les donne. La plage peut passer minuit (23:00 → 06:00). | vide |
 
 Tout est modifiable ensuite via **Configurer** : **nom affiché**, **photo**, capteurs et réglages.
 
@@ -203,7 +203,7 @@ data:
 Dans la fenêtre **Démarrer la charge**, le bloc **Heure de début** est facultatif :
 
 - **Maintenant** (par défaut) : la charge démarre tout de suite, comme avant.
-- **Heures creuses** : début des prochaines heures creuses, si vous les avez indiquées dans **Configurer → Réglages avancés**. Pendant les heures creuses, le bouton vaut « maintenant ».
+- **Heures creuses** : début des prochaines heures creuses. Avec l'intégration [Tarifs électricité](https://github.com/JVmaisGpeur/ha-tarifs-electricite), elles sont lues dans votre contrat, sans réglage (plusieurs plages, week-end et jours fériés compris). Sinon, indiquez-les dans **Configurer → Réglages avancés**. Pendant les heures creuses, le bouton vaut « maintenant ».
 - **+1 h**, **+2 h** ou une **heure précise**.
 
 Si l'heure choisie est plus tard, **la prise reste coupée jusque-là** (elle est coupée si elle était allumée). À l'heure dite, l'intégration applique le niveau voulu et l'heure de fin, puis allume la prise. Une heure de fin « avant » l'heure de début compte pour le lendemain (début 23 h, fin 6 h → 6 h le lendemain).
@@ -297,7 +297,7 @@ actions:
 
 **Les données survivent-elles à un redémarrage ?** Oui : cumuls et sessions sont enregistrés et restaurés, et une charge en cours au moment du redémarrage continue. Une charge programmée aussi.
 
-**Mon offre a deux plages d'heures creuses ?** Le bouton « Heures creuses » ne connaît qu'une plage par jour (plus le week-end) : pour l'autre, choisissez l'heure précise.
+**Mon offre a deux plages d'heures creuses ?** Avec l'intégration Tarifs électricité, le bouton « Heures creuses » prend la prochaine des deux. Sans elle, il ne connaît qu'une plage par jour (plus le week-end) : pour l'autre, choisissez l'heure précise.
 
 **Je passe d'un package YAML aux mêmes noms d'entités ?** Supprimez d'abord le package et ses entités orphelines, puis ajoutez l'intégration avec le même nom :
 les identifiants, l'historique et les statistiques sont conservés, et les derniers cumuls sont repris automatiquement.

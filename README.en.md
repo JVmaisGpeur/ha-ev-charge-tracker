@@ -1,7 +1,7 @@
 # 🔌 EV charge tracker — Home Assistant
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/)
-![Version](https://img.shields.io/badge/version-1.5.0-blue)
+![Version](https://img.shields.io/badge/version-1.5.1-blue)
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.1%2B-41BDF5)
 
 🇫🇷 [Français](README.md) · 🇬🇧 English
@@ -112,7 +112,7 @@ actions:
 | Detection threshold | Power above which the plug is “charging”. | 50 W |
 | Delay before start | Time above the threshold before a session opens. | 30 s |
 | Delay before end | Time below the threshold before the session closes. | 300 s |
-| Off-peak hours (start, end, whole weekend) | Optional, in the advanced settings: shows the card's “Off-peak” button. The range may cross midnight (23:00 → 06:00). | empty |
+| Off-peak hours (start, end, whole weekend) | Optional, in the advanced settings: shows the card's “Off-peak” button. Not needed with [Tarifs électricité](https://github.com/JVmaisGpeur/ha-tarifs-electricite), which gives them. The range may cross midnight (23:00 → 06:00). | empty |
 
 Everything can be changed later through **Configure**: **display name**, **photo**, sensors and settings.
 
@@ -199,7 +199,7 @@ data:
 In the **Start charging** window, the **Start time** block is optional:
 
 - **Now** (default): charging starts right away, as before.
-- **Off-peak**: start of the next off-peak hours, if you entered them in **Configure → Advanced settings**. During off-peak hours, the button means “now”.
+- **Off-peak**: start of the next off-peak hours. With the [Tarifs électricité](https://github.com/JVmaisGpeur/ha-tarifs-electricite) integration, they are read from your contract, with no setting (several ranges, weekends and bank holidays included). Otherwise, enter them in **Configure → Advanced settings**. During off-peak hours, the button means “now”.
 - **+1 h**, **+2 h** or a **precise time**.
 
 If the chosen time is later, **the plug stays off until then** (it is turned off if it was on). At that time, the integration applies the wanted level and the end time, then turns the plug on. An end time “before” the start time counts for the next day (start 23:00, end 06:00 → 06:00 the next day).
@@ -293,7 +293,7 @@ actions:
 
 **Does data survive a restart?** Yes: totals and sessions are saved and restored, and a charge in progress at restart goes on. A scheduled charge too.
 
-**My offer has two off-peak ranges?** The “Off-peak” button knows only one range per day (plus the weekend): for the other one, pick the precise time.
+**My offer has two off-peak ranges?** With the Tarifs électricité integration, the “Off-peak” button takes the next of the two. Without it, it knows only one range per day (plus the weekend): for the other one, pick the precise time.
 
 **Moving from a YAML package with the same entity names?** First remove the package and its orphan entities, then add the integration with the same name:
 ids, history and statistics are kept, and the latest totals are taken over automatically.
