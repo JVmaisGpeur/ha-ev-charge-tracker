@@ -1,7 +1,7 @@
 # 🔌 Suivi de recharge VE — Home Assistant
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/)
-![Version](https://img.shields.io/badge/version-1.5.1-blue)
+![Version](https://img.shields.io/badge/version-1.6.0-blue)
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.1%2B-41BDF5)
 
 🇫🇷 Français · 🇬🇧 [English](README.en.md)
@@ -237,6 +237,7 @@ Dans **Configurer → Voiture connectée**, choisissez les capteurs que votre vo
 - **Niveau voulu** : la prise est coupée quand il est atteint. Avec une heure de fin, le premier atteint arrête la charge. À 100 %, la voiture finit d'elle-même.
 - **Voiture qui dort** : ses capteurs peuvent devenir indisponibles, le dernier relevé reste affiché avec son heure. Si elle se tait plus de 3 minutes en pleine charge, le niveau est **estimé** avec l'énergie de la prise (indiquez la capacité dans les réglages avancés ; sinon elle est apprise après une charge de 10 % ou plus). Sans capacité connue, la charge ne peut pas s'arrêter au niveau voulu tant que la voiture ne répond pas.
 - **Charge à 100 % conseillée** : après 10 charges partielles ou 30 jours, au choix. Ces seuils sont **indicatifs**, ce n'est pas une consigne de constructeur : suivez d'abord la notice de votre véhicule.
+- **Détails batterie** : si votre voiture donne la tension de chaque cellule ou la température de chaque module, choisissez ces capteurs **dans l'ordre**. Un bouton « Détails batterie » apparaît alors sur la carte et ouvre une fenêtre : une barre par cellule, la plus basse, la plus haute et leur écart. À partir de 20 mV d'écart, ces deux cellules sont colorées ; c'est un repère visuel, pas un diagnostic. Touchez une cellule ou un module pour voir son historique.
 
 ```yaml
 action: ev_charge_tracker.start_charge

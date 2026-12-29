@@ -46,6 +46,8 @@
               "vehicle_cell_gap": "Écart entre modules",
               "vehicle_range": "Autonomie",
               "vehicle_odometer": "Compteur kilométrique",
+              "vehicle_cells": "Cellules : tensions",
+              "vehicle_module_temps": "Modules : températures",
               "vehicle_charging": "Voiture en charge",
               "vehicle_invert": "Inverser le signe du courant et de la puissance"
             },
@@ -61,6 +63,8 @@
               "vehicle_cell_gap": "Écart de tension entre le module le plus haut et le plus bas.",
               "vehicle_range": "Autonomie annoncée par la voiture.",
               "vehicle_odometer": "Quand il augmente, la voiture a roulé : elle n'est plus considérée comme branchée.",
+              "vehicle_cells": "Un capteur par cellule, dans l'ordre. Ajoute le bouton « Détails batterie » sur la carte.",
+              "vehicle_module_temps": "Un capteur par module, dans l'ordre.",
               "vehicle_charging": "Confirme plus vite le début de la charge.",
               "vehicle_invert": "À cocher si le courant est négatif pendant la charge."
             }
@@ -162,6 +166,8 @@
               "vehicle_cell_gap": "Écart entre modules",
               "vehicle_range": "Autonomie",
               "vehicle_odometer": "Compteur kilométrique",
+              "vehicle_cells": "Cellules : tensions",
+              "vehicle_module_temps": "Modules : températures",
               "vehicle_charging": "Voiture en charge",
               "vehicle_invert": "Inverser le signe du courant et de la puissance"
             },
@@ -177,6 +183,8 @@
               "vehicle_cell_gap": "Écart de tension entre le module le plus haut et le plus bas.",
               "vehicle_range": "Autonomie annoncée par la voiture.",
               "vehicle_odometer": "Quand il augmente, la voiture a roulé : elle n'est plus considérée comme branchée.",
+              "vehicle_cells": "Un capteur par cellule, dans l'ordre. Ajoute le bouton « Détails batterie » sur la carte.",
+              "vehicle_module_temps": "Un capteur par module, dans l'ordre.",
               "vehicle_charging": "Confirme plus vite le début de la charge.",
               "vehicle_invert": "À cocher si le courant est négatif pendant la charge."
             }

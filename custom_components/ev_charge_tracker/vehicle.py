@@ -37,6 +37,7 @@ from .const import (
     DEFAULT_THRESHOLD,
     EVENT_NOT_CHARGING,
     EVENT_TARGET_REACHED,
+    VEHICLE_DETAILS,
     VEHICLE_SENSORS,
 )
 
@@ -58,6 +59,8 @@ _BOUNDS = {
     "temp_max": (-40, 100),
     "temp_charger": (-40, 150),
     "cell_gap": (0, 2000),
+    "cells": (0.5, 100),
+    "module_temps": (-40, 100),
 }
 
 
@@ -71,12 +74,14 @@ class VehicleMixin:
     _PERSISTED = (
         "readings", "target_soc", "plugged", "partial", "partial_total", "full_total",
         "last_full", "since", "learned", "charge_power", "gap_rest", "soc_energy", "vs",
-        "advised",
+        "advised", "details",
     )
 
     def _init_vehicle(self) -> None:
         # clé -> {"v": valeur, "t": date ISO du relevé}
         self.readings: dict[str, dict[str, Any]] = {}
+        # Cellules et modules : capteur -> {"v": valeur, "t": date ISO du relevé}
+        self.details: dict[str, dict[str, Any]] = {}
         self.target_soc: float | None = None
         self.plugged = False
         self.partial = 0
@@ -102,6 +107,9 @@ class VehicleMixin:
         for key in self._PERSISTED:
             if key in data:
                 setattr(self, key, data[key])
+        # Capteurs retirés des réglages : leurs relevés ne servent plus
+        kept = {e for group in VEHICLE_DETAILS for e in self._detail_ids(group)}
+        self.details = {e: read for e, read in (self.details or {}).items() if e in kept}
 
     # -- Réglages -------------------------------------------------------
     @property
@@ -126,7 +134,11 @@ class VehicleMixin:
 
     def _vehicle_entities(self) -> list[str]:
         ids = [self.cfg.get(conf) for conf in VEHICLE_SENSORS.values()]
-        return [e for e in (*ids, self.cfg.get(CONF_VEHICLE_CHARGING)) if e]
+        details = [e for group in VEHICLE_DETAILS for e in self._detail_ids(group)]
+        return [e for e in (*ids, self.cfg.get(CONF_VEHICLE_CHARGING), *details) if e]
+
+    def _detail_ids(self, group: str) -> list[str]:
+        return list(self.cfg.get(VEHICLE_DETAILS[group]) or [])
 
     # -- Relevés --------------------------------------------------------
     def reading(self, key: str) -> float | None:
@@ -161,7 +173,30 @@ class VehicleMixin:
         return round(value, 3), self.hass.states.get(entity_id).last_updated
 
     @callback
+    def _sample_details(self) -> None:
+        """Cellules et modules : dernier relevé plausible de chaque capteur."""
+        for group in VEHICLE_DETAILS:
+            low, high = _BOUNDS[group]
+            for entity_id in self._detail_ids(group):
+                if (raw := self._raw(entity_id)) is None:
+                    continue
+                value, unit = raw
+                if unit == UnitOfElectricPotential.MILLIVOLT:
+                    value /= 1000
+                elif unit == UnitOfTemperature.FAHRENHEIT:
+                    value = TemperatureConverter.convert(value, unit, UnitOfTemperature.CELSIUS)
+                if low <= value <= high:
+                    # last_reported : une cellule stable renvoie la même valeur, elle est bien relue
+                    when = self.hass.states.get(entity_id).last_reported
+                    self.details[entity_id] = {"v": round(value, 3), "t": when.isoformat()}
+
+    def detail(self, group: str) -> list[dict[str, Any]]:
+        """Relevés d'un groupe dans l'ordre des réglages, valeur vide si jamais reçue."""
+        return [{"entity": e, **self.details.get(e, {"v": None, "t": None})} for e in self._detail_ids(group)]
+
+    @callback
     def _sample_vehicle(self) -> None:
+        self._sample_details()
         live: dict[str, float] = {}
         for key in VEHICLE_SENSORS:
             if (read := self._read_one(key)) is None:

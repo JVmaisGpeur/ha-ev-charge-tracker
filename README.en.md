@@ -1,7 +1,7 @@
 # 🔌 EV charge tracker — Home Assistant
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/)
-![Version](https://img.shields.io/badge/version-1.5.1-blue)
+![Version](https://img.shields.io/badge/version-1.6.0-blue)
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.1%2B-41BDF5)
 
 🇫🇷 [Français](README.md) · 🇬🇧 English
@@ -233,6 +233,7 @@ In **Configure → Connected car**, pick the sensors your car provides. Only the
 - **Wanted level**: the plug is turned off when it is reached. With an end time, whichever comes first stops the charge. At 100%, the car finishes by itself.
 - **Sleeping car**: its sensors may become unavailable, the last reading stays displayed with its time. If it goes silent for more than 3 minutes while charging, the level is **estimated** from the plug's energy (enter the capacity in the advanced settings; otherwise it is learned after a charge of 10% or more). Without a known capacity, charging cannot stop at the wanted level while the car is silent.
 - **100% charge advised**: after 10 partial charges or 30 days, as you prefer. These thresholds are **indicative**, not a manufacturer rule: follow your vehicle's manual first.
+- **Battery details**: if your car provides the voltage of each cell or the temperature of each module, pick these sensors **in order**. A “Battery details” button then appears on the card and opens a window: one bar per cell, the lowest, the highest and their gap. From a 20 mV gap, these two cells are coloured; this is a visual cue, not a diagnosis. Tap a cell or a module to see its history.
 
 ```yaml
 action: ev_charge_tracker.start_charge

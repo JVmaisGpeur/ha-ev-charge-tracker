@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "ev_charge_tracker"
-VERSION = "1.5.1"
+VERSION = "1.6.0"
 
 STATIC_URL = f"/{DOMAIN}_static"
 CARD_FILENAME = "ev-charge-card.js"
@@ -38,6 +38,10 @@ VEHICLE_SENSORS = {
         "temp_charger", "cell_gap", "range", "odometer",
     )
 }
+# Détail de la batterie (facultatif) : plusieurs capteurs, dans l'ordre d'affichage
+CONF_VEHICLE_CELLS = "vehicle_cells"
+CONF_VEHICLE_MODULE_TEMPS = "vehicle_module_temps"
+VEHICLE_DETAILS = {"cells": CONF_VEHICLE_CELLS, "module_temps": CONF_VEHICLE_MODULE_TEMPS}
 SECTION_NOTIFY = "notifications"
 CONF_NOTIFY_TARGETS = "notify_targets"
 CONF_NOTIFY_ON = "notify_on"

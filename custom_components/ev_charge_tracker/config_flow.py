@@ -38,6 +38,7 @@ from .const import (
     SECTION_ADVANCED,
     SECTION_NOTIFY,
     SECTION_VEHICLE,
+    VEHICLE_DETAILS,
     VEHICLE_SENSORS,
     CONF_DELAY_ON,
     CONF_DISPLAY_NAME,
@@ -63,6 +64,7 @@ from .const import (
 from .notifications import targets_available
 
 _SENSOR = selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor"))
+_SENSORS = selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor", multiple=True))
 _BOOL = selector.BooleanSelector()
 
 
@@ -86,6 +88,7 @@ def _number(maximum: int, unit: str, minimum: int = 0, step: float = 1) -> selec
 def _vehicle_schema() -> vol.Schema:
     """Capteurs de la voiture connectée, tous facultatifs."""
     fields: dict = {vol.Optional(conf): _SENSOR for conf in VEHICLE_SENSORS.values()}
+    fields.update({vol.Optional(conf): _SENSORS for conf in VEHICLE_DETAILS.values()})
     fields[vol.Optional(CONF_VEHICLE_CHARGING)] = selector.EntitySelector(
         selector.EntitySelectorConfig(domain="binary_sensor")
     )

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0
+- **Fenêtre « Détails batterie »** sur la carte : tension de chaque cellule, plus basse, plus haute et écart, température de chaque module. Le dernier relevé reste affiché quand la voiture dort. / “Battery details” window on the card: voltage of each cell, lowest, highest and gap, temperature of each module. The last reading stays displayed while the car sleeps.
+- Deux réglages facultatifs dans **Voiture connectée** : tensions des cellules et températures des modules. Sans eux, le bouton n'apparaît pas et rien ne change. / Two optional settings under Connected car; without them the button stays hidden and nothing changes.
+- Rien d'autre à installer : la fenêtre fait partie de la carte. / Nothing else to install: the window is part of the card.
+- Ménage : quand un capteur de cellule ou de module est retiré des réglages, son dernier relevé est effacé. / Cleanup: when a cell or module sensor is removed from the settings, its last reading is deleted.
+
 ## 1.5.1
 - **Heures creuses lues dans Tarifs électricité**, si cette intégration est installée : le bouton « Heures creuses » apparaît sans réglage et suit votre contrat (plusieurs plages, week-end, jours fériés, changement d'offre). Les réglages avancés servent seulement sans elle. Le « i » de la carte dit d'où viennent les heures. / Off-peak hours read from the Tarifs électricité integration when installed; the advanced settings are only used without it.
 - Attribut `offpeak_source` (`tariff`, `settings` ou vide) à côté de `next_offpeak`. / New `offpeak_source` attribute.

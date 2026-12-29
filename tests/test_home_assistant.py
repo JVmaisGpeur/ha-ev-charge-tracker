@@ -36,6 +36,9 @@ OLD = {
 }
 CAR = {"vehicle_soc": SOC, "vehicle_odometer": ODO, "vehicle_current": AMP, "vehicle_voltage": VOLT, "capacity": 8.8}
 
+CELLS = ["sensor.auto_cellule_1", "sensor.auto_cellule_2", "sensor.auto_cellule_3"]
+TEMPS = ["sensor.auto_module_1", "sensor.auto_module_2"]
+
 
 @pytest.fixture(autouse=True)
 def auto_enable(enable_custom_integrations, hass):
@@ -95,11 +98,12 @@ async def test_assistant(hass, caplog):
     flat = {k: v for k, v in OLD.items() if k != "display_name"}
     adv = {k: flat.pop(k) for k in ("threshold", "delay_on", "delay_off")}
     r = await hass.config_entries.flow.async_configure(
-        r["flow_id"], {**flat, "vehicle": {"vehicle_soc": SOC}, "notifications": {}, "advanced": adv})
+        r["flow_id"], {**flat, "vehicle": {"vehicle_soc": SOC, "vehicle_cells": CELLS}, "notifications": {}, "advanced": adv})
     assert r["type"] is FlowResultType.CREATE_ENTRY, r
     await hass.async_block_till_done()
     entry = r["result"]
     assert entry.data["vehicle_soc"] == SOC and entry.data["threshold"] == 50
+    assert entry.data["vehicle_cells"] == CELLS
     assert entry.data["notify_targets"] == ["notify.persistent_notification"]
     assert "vehicle" not in entry.data and "advanced" not in entry.data
     r = await hass.config_entries.options.async_init(entry.entry_id)
@@ -188,6 +192,41 @@ async def test_valeurs_de_reveil_ignorees(hass):
     for bad in (163.5, -5, "nan", "unknown"):
         await put(hass, SOC, bad, "%")
         assert tracker.soc == 40
+
+
+async def test_details_batterie(hass):
+    """Cellules et modules : ordre, unités, valeurs de réveil, dernier relevé gardé puis nettoyé."""
+    tracker = await setup(hass, {**OLD, **CAR, "vehicle_cells": CELLS, "vehicle_module_temps": TEMPS})
+    level = "sensor.exemple_niveau_batterie"
+    assert hass.states.get(level).attributes["cells"] == [{"entity": e, "v": None, "t": None} for e in CELLS]
+    await put(hass, CELLS[0], 3.7, "V")
+    await put(hass, CELLS[1], 3650, "mV")
+    await put(hass, CELLS[2], 0, "V")  # valeur de remplissage au réveil
+    await put(hass, TEMPS[0], 50, "°F")
+    await put(hass, TEMPS[1], 215, "°C")
+    await put(hass, CELLS[0], "unavailable")  # la voiture dort
+    attrs = hass.states.get(level).attributes
+    assert [c["v"] for c in attrs["cells"]] == [3.7, 3.65, None]
+    assert attrs["cells"][0]["t"] and [m["v"] for m in attrs["module_temps"]] == [10, None]
+    # Mémoire : relevés gardés au redémarrage, sauf ceux d'un capteur retiré des réglages
+    saved = tracker._data()
+    entry = tracker.entry
+    hass.config_entries.async_update_entry(entry, data={**entry.data, "vehicle_cells": CELLS[:1]})
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    tracker = entry.runtime_data
+    tracker._load(saved)
+    assert set(tracker.details) == {CELLS[0], TEMPS[0]}
+
+
+async def test_mise_a_jour_depuis_1_5(hass):
+    """Réglages et mémoire de la 1.5 : aucun détail, donc pas de bouton sur la carte."""
+    tracker = await setup(hass, {**OLD, **CAR})
+    saved = tracker._data()
+    saved.pop("details")
+    tracker._load(saved)
+    attrs = hass.states.get("sensor.exemple_niveau_batterie").attributes
+    assert tracker.reading("soc") == 40 and attrs["cells"] == [] and attrs["module_temps"] == []
 
 
 async def test_branchement(hass):

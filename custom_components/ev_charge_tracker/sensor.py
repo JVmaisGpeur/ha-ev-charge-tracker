@@ -19,7 +19,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from . import EvChargeConfigEntry
-from .const import VEHICLE_SENSORS
+from .const import VEHICLE_DETAILS, VEHICLE_SENSORS
 from .entity import EvChargeEntity
 from .tracker import ChargeTracker
 
@@ -255,7 +255,9 @@ class EvBatterySensor(EvChargeEntity, SensorEntity):
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_native_unit_of_measurement = PERCENTAGE
     _attr_suggested_display_precision = 0
-    _unrecorded_attributes = frozenset({"readings", "entities", "measured_at", "estimated"})
+    _unrecorded_attributes = frozenset(
+        {"readings", "entities", "measured_at", "estimated", *VEHICLE_DETAILS}
+    )
 
     def __init__(self, tracker: ChargeTracker) -> None:
         super().__init__(tracker, "sensor", "niveau_batterie")
@@ -273,4 +275,5 @@ class EvBatterySensor(EvChargeEntity, SensorEntity):
             "estimated": tracker.soc_estimated,
             "readings": {key: tracker.reading(key) for key in VEHICLE_SENSORS},
             "entities": {key: tracker.cfg.get(conf) for key, conf in VEHICLE_SENSORS.items()},
+            **{group: tracker.detail(group) for group in VEHICLE_DETAILS},
         }

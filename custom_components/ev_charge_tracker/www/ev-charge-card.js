@@ -9,7 +9,7 @@
  * confirm: true        (facultatif — demander confirmation avant d'arrêter la charge)
  */
 const DOMAIN = "ev_charge_tracker";
-const CARD_VERSION = "1.5.1";
+const CARD_VERSION = "1.6.0";
 
 const SOURCES = [
   { key: "solaire", label: "src_solaire", icon: "mdi:solar-power-variant", color: "#f5b301" },
@@ -30,6 +30,11 @@ const READINGS = [
   { key: "range", icon: "mdi:map-marker-distance", unit: "km", digits: 0 },
   { key: "odometer", icon: "mdi:counter", unit: "km", digits: 0 },
 ];
+
+// Fenêtre « Détails batterie » : échelle des barres (V) et écart (mV) à partir duquel les extrêmes sont colorés
+const CELL_MIN = 2.5;
+const CELL_MAX = 4.25;
+const MARK_GAP = 20;
 
 const PERIODS = [
   { id: "today", label: "p_today", period: "day", offset: 0 },
@@ -75,6 +80,8 @@ const I18N = {
     card_desc: "Session en cours ou dernière charge, répartition solaire / batteries / réseau, coût et historique.",
     card_name: "Suivi de recharge VE",
     f_battery: "Afficher la batterie du véhicule", info: "Explication",
+    details: "Détails batterie", close: "Fermer", cells: "Tension des cellules", cell_low: "Plus basse", cell_high: "Plus haute",
+    cell_diff: "Écart", module_temps: "Température des modules", module: "Module",
     battery: "🚗 Batterie du véhicule", soc: "Niveau", estimated: "estimé", measured: "Relevé {t}", no_reading: "Aucun relevé reçu pour l'instant.",
     r_soh: "Santé (SOH)", r_voltage: "Tension", r_current: "Courant", r_power: "Puissance", r_temp: "Température",
     r_temp_charger: "Chargeur", r_cell_gap: "Écart modules", r_range: "Autonomie", r_odometer: "Compteur",
@@ -128,6 +135,8 @@ const I18N = {
     card_desc: "Current or last charging session, solar / battery / grid split, cost and history.",
     card_name: "EV charge tracker",
     f_battery: "Show the vehicle battery", info: "Explanation",
+    details: "Battery details", close: "Close", cells: "Cell voltages", cell_low: "Lowest", cell_high: "Highest",
+    cell_diff: "Gap", module_temps: "Module temperatures", module: "Module",
     battery: "🚗 Vehicle battery", soc: "Level", estimated: "estimated", measured: "Read {t}", no_reading: "No reading received yet.",
     r_soh: "Health (SOH)", r_voltage: "Voltage", r_current: "Current", r_power: "Power", r_temp: "Temperature",
     r_temp_charger: "Charger", r_cell_gap: "Module gap", r_range: "Range", r_odometer: "Odometer",
@@ -185,6 +194,12 @@ class EvChargeCard extends HTMLElement {
     this._help = null;
     this._error = null;
     this._images = {};
+    // La fenêtre de détail reste à part : la carte se redessine sans la fermer
+    this._root = document.createElement("div");
+    this._root.style.display = "contents";
+    this._dialog = document.createElement("dialog");
+    this._dialog.className = "details";
+    this.shadowRoot.append(this._root, this._dialog);
     this.shadowRoot.addEventListener("click", (ev) => this._onClick(ev));
     this.shadowRoot.addEventListener("input", (ev) => this._onInput(ev, false));
     this.shadowRoot.addEventListener("change", (ev) => this._onInput(ev, true));
@@ -330,6 +345,7 @@ class EvChargeCard extends HTMLElement {
       m && m.attributes.end_time, m && m.attributes.target_soc, m && m.attributes.plugged,
       m && JSON.stringify(m.attributes.scheduled_start), m && m.attributes.next_offpeak, m && m.attributes.offpeak_source,
       b && b.state, b && JSON.stringify(b.attributes.readings), b && b.attributes.measured_at, b && b.attributes.estimated,
+      b && JSON.stringify([b.attributes.cells, b.attributes.module_temps]),
     ];
     ids.push(this._id("charges_partielles"), this._id("derniere_charge_complete"), this._id("duree_restante"),
       `binary_sensor.${this._prefix()}_charge_complete_conseillee`);
@@ -377,6 +393,16 @@ class EvChargeCard extends HTMLElement {
     const closing = helpWas !== null;
     if (closing && !ev.target.closest("button, input, [data-info]")) {
       this._render();
+      return;
+    }
+    if (ev.target.closest("[data-details]")) {
+      this._renderDetails();
+      if (!this._dialog.open) this._dialog.showModal();
+      return;
+    }
+    // Croix, ou clic à côté de la fenêtre
+    if (ev.target === this._dialog || ev.target.closest("[data-close-details]")) {
+      this._dialog.close();
       return;
     }
     if (ev.target.closest("[data-full]")) {
@@ -489,6 +515,7 @@ class EvChargeCard extends HTMLElement {
     }
     const info = ev.target.closest("[data-info]");
     if (info) {
+      if (this._dialog.open) this._dialog.close(); // sinon l'historique s'ouvrirait dessous
       const e = new Event("hass-more-info", { bubbles: true, composed: true });
       e.detail = { entityId: info.dataset.info };
       this.dispatchEvent(e);
@@ -801,6 +828,9 @@ class EvChargeCard extends HTMLElement {
       <div class="hint">${when}${a.estimated ? ` · ${this._t("estimated")}` : ""}${
         live && eta !== null ? ` · ${this._t("eta", { d: this._duration(eta) })}` : ""}</div>
       <div class="facts readings">${facts}</div>
+      ${this._hasDetails(a) ? `<button class="details-btn" data-details>
+        <ha-icon icon="mdi:battery-heart-variant"></ha-icon><span>${this._t("details")}</span>
+        <ha-icon class="chev" icon="mdi:chevron-right"></ha-icon></button>` : ""}
       ${cold}
       <div class="care">
         <div class="endline"><ha-icon icon="mdi:battery-sync"></ha-icon><span>${this._t("care")} : <b>${partial}</b> ${this._t("care_since")}</span>${this._ib("care")}</div>
@@ -809,6 +839,53 @@ class EvChargeCard extends HTMLElement {
       </div>
       ${advice}
     </div>`;
+  }
+
+  // ------------------------------------------------------------------
+  // Fenêtre « Détails batterie » : une barre par cellule, une case par module
+  // ------------------------------------------------------------------
+  _hasDetails(a) {
+    return !!((a.cells && a.cells.length) || (a.module_temps && a.module_temps.length));
+  }
+
+  _renderDetails() {
+    const s = this._hass.states[this._id("niveau_batterie")];
+    const a = (s && s.attributes) || {};
+    const cells = a.cells || [];
+    const temps = a.module_temps || [];
+    const known = cells.filter((c) => c.v !== null);
+    const volts = known.map((c) => c.v);
+    const lo = Math.min(...volts);
+    const hi = Math.max(...volts);
+    const gap = Math.round((hi - lo) * 1000);
+    const marked = known.length > 1 && gap >= MARK_GAP;
+    // Échelle fixe d'une cellule au lithium ; au-delà (cellules groupées), de zéro au maximum
+    const [from, to] = known.length && (lo < CELL_MIN || hi > CELL_MAX) ? [0, hi * 1.05] : [CELL_MIN, CELL_MAX];
+    const bar = (c, i) => {
+      const cls = !marked || c.v === null ? "" : c.v === lo ? "low" : c.v === hi ? "high" : "";
+      const width = c.v === null ? 0 : Math.max(2, ((c.v - from) / (to - from)) * 100);
+      return `<div class="cell ${cls}" data-info="${c.entity}"><span>${i + 1}</span>
+        <div class="cell-bar"><i style="width:${width}%"></i></div><b>${c.v === null ? "—" : `${this._fmt(c.v, 3)} V`}</b></div>`;
+    };
+    const tile = (label, value) => `<div class="tile"><span>${label}</span><b>${value}</b></div>`;
+    const last = [...cells, ...temps].map((x) => x.t).filter(Boolean).sort((x, y) => new Date(x) - new Date(y)).pop();
+    const when = last
+      ? this._t("measured", { t: new Date(last).toLocaleString(this._lang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) })
+      : this._t("no_reading");
+    this._dialog.innerHTML = `
+      <div class="details-head"><b>${this._t("details")}</b>
+        <button class="close" data-close-details aria-label="${this._t("close")}"><ha-icon icon="mdi:close"></ha-icon></button></div>
+      <div class="hint">${when}</div>
+      ${known.length > 1 ? `<div class="tiles">
+        ${tile(this._t("cell_low"), `${this._fmt(lo, 3)} V`)}
+        ${tile(this._t("cell_high"), `${this._fmt(hi, 3)} V`)}
+        ${tile(this._t("cell_diff"), `${gap} mV`)}</div>` : ""}
+      ${cells.length ? `<div class="details-title">${this._t("cells")}</div>
+        <div class="cells">${cells.map(bar).join("")}</div>
+        ${marked ? `<div class="hint"><span class="dot low"></span>${this._t("cell_low")} <span class="dot high"></span>${this._t("cell_high")}</div>` : ""}` : ""}
+      ${temps.length ? `<div class="details-title">${this._t("module_temps")}</div>
+        <div class="tiles">${temps.map((m, i) => `<div class="tile" data-info="${m.entity}"><span>${this._t("module")} ${i + 1}</span>
+          <b>${m.v === null ? "—" : `${this._fmt(m.v, 0)} °C`}</b></div>`).join("")}</div>` : ""}`;
   }
 
   _timePicker() {
@@ -968,7 +1045,7 @@ class EvChargeCard extends HTMLElement {
     if (!this._hass || !this._config) return;
     const m = this._main;
     if (!m) {
-      this.shadowRoot.innerHTML = `<ha-card><div class="warn">${this._t("not_found", { id: this._config.entity })}</div></ha-card>`;
+      this._root.innerHTML = `<ha-card><div class="warn">${this._t("not_found", { id: this._config.entity })}</div></ha-card>`;
       return;
     }
     const a = m.attributes;
@@ -1001,7 +1078,8 @@ class EvChargeCard extends HTMLElement {
 
     const hist = this._renderHistory();
 
-    this.shadowRoot.innerHTML = `
+    if (this._dialog.open) this._renderDetails();
+    this._root.innerHTML = `
       <style>${STYLE}</style>
       <ha-card>
         <div class="head">
@@ -1181,6 +1259,33 @@ const STYLE = `
   .soc-bar i { position: absolute; top: -3px; bottom: -3px; width: 3px; border-radius: 2px; background: var(--primary-text-color); }
   .readings { margin-top: 10px; }
   .readings ha-icon { --mdc-icon-size: 15px; margin-right: 4px; }
+  .details-btn { width: 100%; margin-top: 10px; display: flex; align-items: center; gap: 8px;
+    padding: 9px 12px; border: 1px solid var(--divider-color); border-radius: 10px;
+    background: var(--secondary-background-color); color: var(--primary-text-color);
+    font: inherit; font-weight: 600; font-size: .9em; cursor: pointer; transition: filter .15s; }
+  .details-btn:hover { filter: brightness(1.08); }
+  .details-btn ha-icon { --mdc-icon-size: 20px; color: #2fb36b; }
+  .details-btn span { flex: 1; text-align: left; }
+  .details-btn .chev { color: var(--secondary-text-color); }
+  dialog.details { box-sizing: border-box; width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px); overflow-y: auto;
+    padding: 16px; border: none; border-radius: 16px; background: var(--card-background-color, #fff); color: var(--primary-text-color);
+    font-family: var(--paper-font-body1_-_font-family, inherit); box-shadow: 0 12px 40px rgba(0,0,0,.4); }
+  dialog.details::backdrop { background: rgba(0,0,0,.55); }
+  .details-head { display: flex; align-items: center; justify-content: space-between; font-size: 1.2em; }
+  .details-head .close { display: flex; padding: 8px; margin: -8px; border: none; background: none; color: inherit; cursor: pointer; }
+  .details-title { margin: 16px 0 8px; font-weight: 600; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 8px; margin-top: 10px; }
+  .tile { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px; border-radius: 10px; background: var(--secondary-background-color); }
+  .tile span { font-size: .8em; color: var(--secondary-text-color); }
+  .tile[data-info], .cell { cursor: pointer; }
+  .cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px 18px; }
+  .cell { display: flex; align-items: center; gap: 8px; min-height: 26px; font-size: .9em; }
+  .cell span { width: 1.6em; text-align: right; color: var(--secondary-text-color); }
+  .cell b { width: 4.6em; text-align: right; font-variant-numeric: tabular-nums; }
+  .cell-bar { flex: 1; height: 10px; border-radius: 5px; overflow: hidden; background: var(--secondary-background-color); }
+  .cell-bar i { display: block; height: 100%; border-radius: 5px; background: #2fb36b; }
+  .cell.low i, .dot.low { background: #3f6fd8; }
+  .cell.high i, .dot.high { background: #f5b301; }
   .care { margin-top: 10px; }
   .advice { margin-top: 10px; padding: 10px 12px; border-radius: 10px; font-size: .9em; background: rgba(245,179,1,.15); border-left: 3px solid #f5b301; }
   .slider { display: flex; align-items: center; gap: 10px; }

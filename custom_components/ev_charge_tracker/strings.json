@@ -46,6 +46,8 @@
               "vehicle_cell_gap": "Module voltage gap",
               "vehicle_range": "Range",
               "vehicle_odometer": "Odometer",
+              "vehicle_cells": "Cells: voltages",
+              "vehicle_module_temps": "Modules: temperatures",
               "vehicle_charging": "Car charging",
               "vehicle_invert": "Invert current and power sign"
             },
@@ -61,6 +63,8 @@
               "vehicle_cell_gap": "Voltage gap between the highest and lowest module.",
               "vehicle_range": "Range reported by the car.",
               "vehicle_odometer": "When it increases the car has moved: it is no longer considered plugged in.",
+              "vehicle_cells": "One sensor per cell, in order. Adds the “Battery details” button to the card.",
+              "vehicle_module_temps": "One sensor per module, in order.",
               "vehicle_charging": "Confirms the start of charging sooner.",
               "vehicle_invert": "Tick if the current is negative while charging."
             }
@@ -162,6 +166,8 @@
               "vehicle_cell_gap": "Module voltage gap",
               "vehicle_range": "Range",
               "vehicle_odometer": "Odometer",
+              "vehicle_cells": "Cells: voltages",
+              "vehicle_module_temps": "Modules: temperatures",
               "vehicle_charging": "Car charging",
               "vehicle_invert": "Invert current and power sign"
             },
@@ -177,6 +183,8 @@
               "vehicle_cell_gap": "Voltage gap between the highest and lowest module.",
               "vehicle_range": "Range reported by the car.",
               "vehicle_odometer": "When it increases the car has moved: it is no longer considered plugged in.",
+              "vehicle_cells": "One sensor per cell, in order. Adds the “Battery details” button to the card.",
+              "vehicle_module_temps": "One sensor per module, in order.",
               "vehicle_charging": "Confirms the start of charging sooner.",
               "vehicle_invert": "Tick if the current is negative while charging."
             }
