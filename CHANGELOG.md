@@ -1,5 +1,8 @@
 # Changelog
 
+## À venir
+- **Nouvelle icône** de l'intégration : une petite voiture électrique bleue et un éclair vert, lisible en thème clair et sombre (d'après une image générée par IA). / New integration icon, readable in light and dark themes (based on an AI-generated picture).
+
 ## 1.8.0
 - **Puissance « Manuelle » ou « Gérée par SEE »** : avec [SEE](https://github.com/JVmaisGpeur/ha-chef-orchestre-energie) 1.8.0 ou plus récent, la carte propose de charger avec le **surplus solaire seulement**, ou avec le **solaire et les batteries** de la maison. Elle montre la demande en cours (attente du soleil, puissance, aide des batteries), à modifier ou annuler sur place. Le choix vaut pour une charge. Sans SEE, rien ne change. / “Manual” or “Managed by SEE” power: with SEE 1.8.0 or later, the card can charge from the solar surplus only, or from solar and the home batteries, and shows the running request. The choice applies to one charge. Without SEE nothing changes.
 - **Niveau d'arrêt hors de chez vous** : si votre voiture (ou son boîtier) garde un niveau d'arrêt, la carte l'affiche, permet de le changer et montre si l'arrêt automatique est actif. Les choix faits à la maison ne le modifient jamais. Deux réglages facultatifs dans **Voiture connectée**. / Stop level away from home: if the car or its board keeps one, the card shows it, lets you change it and shows whether the automatic stop is active. Two optional settings under Connected car.
