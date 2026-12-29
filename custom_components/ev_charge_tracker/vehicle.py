@@ -60,6 +60,7 @@ _BOUNDS = {
     "cell_gap": (0, 2000),
     "cells": (0.5, 100),
     "module_temps": (-40, 100),
+    "aux_battery": (3, 20),
 }
 
 
@@ -81,6 +82,8 @@ class VehicleMixin:
         self.readings: dict[str, dict[str, Any]] = {}
         # Cellules et modules : capteur -> {"v": valeur, "t": date ISO du relevé}
         self.details: dict[str, dict[str, Any]] = {}
+        # Batterie 12 V : capteur -> date du dernier état vu, oubliée quand il disparaît
+        self._aux_seen: dict[str, datetime] = {}
         self.target_soc: float | None = None
         self.plugged = False
         self.partial = 0
@@ -179,16 +182,38 @@ class VehicleMixin:
             low, high = _BOUNDS[group]
             for entity_id in self._detail_ids(group):
                 if (raw := self._raw(entity_id)) is None:
+                    self._aux_seen.pop(entity_id, None)
                     continue
                 value, unit = raw
                 if unit == UnitOfElectricPotential.MILLIVOLT:
                     value /= 1000
                 elif unit == UnitOfTemperature.FAHRENHEIT:
                     value = TemperatureConverter.convert(value, unit, UnitOfTemperature.CELSIUS)
-                if low <= value <= high:
-                    # last_reported : une cellule stable renvoie la même valeur, elle est bien relue
-                    when = self.hass.states.get(entity_id).last_reported
-                    self.details[entity_id] = {"v": round(value, 3), "t": when.isoformat()}
+                if not low <= value <= high:
+                    self._aux_seen.pop(entity_id, None)
+                    continue
+                value = round(value, 3)
+                if group == "aux_battery":
+                    self._sample_aux(entity_id, value)
+                    continue
+                # last_reported : une cellule stable renvoie la même valeur, elle est bien relue
+                when = self.hass.states.get(entity_id).last_reported
+                self.details[entity_id] = {"v": value, "t": when.isoformat()}
+
+    @callback
+    def _sample_aux(self, entity_id: str, value: float) -> None:
+        """Batterie 12 V, relevée rarement : la date doit rester celle du relevé.
+
+        Un boîtier qui se reconnecte renvoie sa dernière valeur : la même valeur au retour
+        d'un capteur disparu (ou au démarrage) n'est donc pas un nouveau relevé.
+        """
+        when = self.hass.states.get(entity_id).last_changed
+        seen = self._aux_seen.get(entity_id)
+        self._aux_seen[entity_id] = when
+        same = (self.details.get(entity_id) or {}).get("v") == value
+        if same and seen in (None, when):
+            return
+        self.details[entity_id] = {"v": value, "t": when.isoformat()}
 
     def detail(self, group: str) -> list[dict[str, Any]]:
         """Relevés d'un groupe dans l'ordre des réglages, valeur vide si jamais reçue."""

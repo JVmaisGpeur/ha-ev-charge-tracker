@@ -219,6 +219,57 @@ async def test_details_batterie(hass):
     assert set(tracker.details) == {CELLS[0], TEMPS[0]}
 
 
+async def test_batterie_12_v(hass):
+    """La date reste celle du relevé : ni le retour du boîtier ni un redémarrage ne la rajeunissent."""
+    aux = ["sensor.auto_12v_trajet", "sensor.auto_12v_charge"]
+    tracker = await setup(hass, {**OLD, **CAR, "vehicle_aux_battery": aux})
+    level = "sensor.exemple_niveau_batterie"
+    read = lambda: hass.states.get(level).attributes["aux_battery"]  # noqa: E731
+    assert read() == [{"entity": e, "v": None, "t": None} for e in aux]
+    await put(hass, aux[0], 0, "V")  # valeur de remplissage au réveil
+    assert read()[0]["v"] is None
+    await put(hass, aux[0], 12.5, "V")
+    first = read()[0]
+    assert first["v"] == 12.5 and first["t"] and read()[1]["v"] is None
+    # Le boîtier disparaît puis renvoie la même valeur : même relevé
+    for gone in ("unavailable", "unknown"):
+        await put(hass, aux[0], gone)
+        await put(hass, aux[0], 12.5, "V")
+        assert read()[0] == first
+    # Nouveau relevé identique, sans disparition entre les deux : la date avance
+    await put(hass, aux[0], 12500, "mV")
+    second = read()[0]
+    assert second["v"] == 12.5 and second["t"] > first["t"]
+    # Redémarrage : même valeur, même date ; puis une autre valeur
+    saved = tracker._data()
+    entry = tracker.entry
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    tracker = entry.runtime_data
+    tracker._load(saved)
+    tracker._aux_seen.clear()
+    tracker._sample()
+    assert tracker.detail("aux_battery")[0] == second
+    await put(hass, aux[0], 12.4, "V")
+    assert read()[0]["v"] == 12.4 and read()[0]["t"] > second["t"]
+    # Réglage retiré : le relevé est effacé
+    hass.config_entries.async_update_entry(entry, data={k: v for k, v in entry.data.items() if k != "vehicle_aux_battery"})
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    tracker = entry.runtime_data
+    tracker._load(saved)
+    assert not tracker.details and read() == []
+
+
+async def test_mise_a_jour_depuis_1_8(hass):
+    """Mémoire de la 1.8 : pas de batterie 12 V, donc pas de ligne sur la carte ; le reste est gardé."""
+    tracker = await setup(hass, {**OLD, **CAR, "vehicle_cells": CELLS[:1]})
+    await put(hass, CELLS[0], 3.7, "V")
+    tracker._load(tracker._data())
+    attrs = hass.states.get("sensor.exemple_niveau_batterie").attributes
+    assert attrs["aux_battery"] == [] and attrs["cells"][0]["v"] == 3.7
+
+
 async def test_mise_a_jour_depuis_1_5(hass):
     """Réglages et mémoire de la 1.5 : aucun détail, donc pas de bouton sur la carte."""
     tracker = await setup(hass, {**OLD, **CAR})

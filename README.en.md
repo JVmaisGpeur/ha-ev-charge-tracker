@@ -234,6 +234,7 @@ In **Configure → Connected car**, pick the sensors your car provides. Only the
 - **Sleeping car**: its sensors may become unavailable, the last reading stays displayed with its time. If it goes silent for more than 3 minutes while charging, the level is **estimated** from the plug's energy (enter the capacity in the advanced settings; otherwise it is learned after a charge of 10% or more). Without a known capacity, charging cannot stop at the wanted level while the car is silent.
 - **100% charge advised**: after 10 partial charges or 30 days, as you prefer. These thresholds are **indicative**, not a manufacturer rule: follow your vehicle's manual first.
 - **Battery details**: if your car provides the voltage of each cell or the temperature of each module, pick these sensors **in order**. A “Battery details” button then appears on the card and opens a window: one bar per cell, the lowest, the highest and their gap. From a 20 mV gap, these two cells are coloured; this is a visual cue, not a diagnosis. Tap a cell or a module to see its history.
+- **12 V battery**: if your car provides the voltage of its 12 V battery, the card shows the latest reading and its date. With several sensors (after a trip, after a charge…), it shows the most recent one. The card does not say whether the battery is good: compare readings taken in the same conditions instead, by tapping the line to see the history.
 
 ```yaml
 action: ev_charge_tracker.start_charge

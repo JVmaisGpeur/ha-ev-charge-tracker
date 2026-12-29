@@ -1,7 +1,9 @@
 # Changelog
 
-## À venir
+## 1.9.0
+- **Batterie 12 V** : la carte affiche la dernière tension relevée et sa date. Un nouveau réglage facultatif dans **Voiture connectée**, avec un ou plusieurs capteurs ; le relevé le plus récent est montré. La date reste celle du relevé, même si la voiture ou son boîtier renvoie la même valeur en se reconnectant. Sans ce réglage, rien ne change. / 12 V battery: the card shows the latest voltage and its date. New optional setting under Connected car, with one or more sensors; the date stays that of the reading, even when the car reconnects and sends the same value again.
 - **Nouvelle icône** de l'intégration : une petite voiture électrique bleue sur fond vert, lisible en thème clair et sombre (d'après une image générée par IA). / New integration icon, readable in light and dark themes (based on an AI-generated picture).
+- Ménage : si le réglage de la batterie 12 V est retiré, son dernier relevé est effacé. / Cleanup: when the 12 V battery setting is removed, its last reading is deleted.
 
 ## 1.8.0
 - **Puissance « Manuelle » ou « Gérée par SEE »** : avec [SEE](https://github.com/JVmaisGpeur/ha-chef-orchestre-energie) 1.8.0 ou plus récent, la carte propose de charger avec le **surplus solaire seulement**, ou avec le **solaire et les batteries** de la maison. Elle montre la demande en cours (attente du soleil, puissance, aide des batteries), à modifier ou annuler sur place. Le choix vaut pour une charge. Sans SEE, rien ne change. / “Manual” or “Managed by SEE” power: with SEE 1.8.0 or later, the card can charge from the solar surplus only, or from solar and the home batteries, and shows the running request. The choice applies to one charge. Without SEE nothing changes.

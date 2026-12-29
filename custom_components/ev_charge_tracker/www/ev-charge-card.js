@@ -10,7 +10,7 @@
  */
 const DOMAIN = "ev_charge_tracker";
 const SEE = "chef_orchestre_energie"; // facultatif : gestionnaire d'énergie de la maison
-const CARD_VERSION = "1.8.0";
+const CARD_VERSION = "1.9.0";
 
 const SOURCES = [
   { key: "solaire", label: "src_solaire", icon: "mdi:solar-power-variant", color: "#f5b301" },
@@ -87,6 +87,7 @@ const I18N = {
     r_soh: "Santé (SOH)", r_voltage: "Tension", r_current: "Courant", r_power: "Puissance", r_temp: "Température",
     r_temp_charger: "Chargeur", r_cell_gap: "Écart modules", r_range: "Autonomie", r_odometer: "Compteur",
     cold: "Batterie froide : recharger sous 0 °C l'use davantage, mieux vaut attendre qu'elle se réchauffe.",
+    aux: "Batterie 12 V",
     care: "Charges partielles", care_since: "depuis la dernière charge complète", last_full: "Dernière charge à 100 %", never: "pas encore observée",
     advise: "Une charge à 100 % est conseillée", reason_count: "{n} charges partielles d'affilée", reason_days: "longtemps sans charge complète",
     reason_gap: "écart élevé entre modules", do_full: "Charger à 100 %",
@@ -156,6 +157,7 @@ const I18N = {
     r_soh: "Health (SOH)", r_voltage: "Voltage", r_current: "Current", r_power: "Power", r_temp: "Temperature",
     r_temp_charger: "Charger", r_cell_gap: "Module gap", r_range: "Range", r_odometer: "Odometer",
     cold: "Cold battery: charging below 0 °C wears it more, better wait until it warms up.",
+    aux: "12 V battery",
     care: "Partial charges", care_since: "since the last full charge", last_full: "Last 100% charge", never: "not seen yet",
     advise: "A 100% charge is advised", reason_count: "{n} partial charges in a row", reason_days: "a long time without a full charge",
     reason_gap: "high gap between modules", do_full: "Charge to 100%",
@@ -381,7 +383,7 @@ class EvChargeCard extends HTMLElement {
       m && JSON.stringify([m.attributes.stopping, m.attributes.charge_powers, m.attributes.power_limit, m.attributes.power_followed]),
       m && JSON.stringify(m.attributes.scheduled_start), m && m.attributes.next_offpeak, m && m.attributes.offpeak_source,
       b && b.state, b && JSON.stringify(b.attributes.readings), b && b.attributes.measured_at, b && b.attributes.estimated,
-      b && JSON.stringify([b.attributes.cells, b.attributes.module_temps]),
+      b && JSON.stringify([b.attributes.cells, b.attributes.module_temps, b.attributes.aux_battery]),
       JSON.stringify(this._see()), JSON.stringify(this._away()),
     ];
     ids.push(this._id("charges_partielles"), this._id("derniere_charge_complete"), this._id("duree_restante"),
@@ -1135,6 +1137,7 @@ class EvChargeCard extends HTMLElement {
       ${this._hasDetails(a) ? `<button class="details-btn" data-details>
         <ha-icon icon="mdi:battery-heart-variant"></ha-icon><span>${this._t("details")}</span>
         <ha-icon class="chev" icon="mdi:chevron-right"></ha-icon></button>` : ""}
+      ${this._renderAux(a.aux_battery || [])}
       ${cold}
       <div class="care">
         <div class="endline"><ha-icon icon="mdi:battery-sync"></ha-icon><span>${this._t("care")} : <b>${partial}</b> ${this._t("care_since")}</span>${this._ib("care")}</div>
@@ -1143,6 +1146,17 @@ class EvChargeCard extends HTMLElement {
       </div>
       ${advice}
     </div>`;
+  }
+
+  // Batterie 12 V : le relevé le plus récent et sa date, sans avis sur son état
+  _renderAux(list) {
+    if (!list.length) return "";
+    const last = list.filter((x) => x.t).sort((x, y) => new Date(x.t) - new Date(y.t)).pop();
+    const when = last
+      ? this._t("measured", { t: new Date(last.t).toLocaleString(this._lang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) })
+      : this._t("no_reading");
+    return `<div class="endline aux" data-info="${(last || list[0]).entity}"><ha-icon icon="mdi:car-battery"></ha-icon>
+      <span>${this._t("aux")} : <b>${last ? `${this._fmt(last.v, 2)} V` : "—"}</b></span><span class="soft">${when}</span></div>`;
   }
 
   // ------------------------------------------------------------------
@@ -1603,6 +1617,7 @@ const STYLE = `
   .cell-bar i { display: block; height: 100%; border-radius: 5px; background: #2fb36b; }
   .cell.low i, .dot.low { background: #3f6fd8; }
   .cell.high i, .dot.high { background: #f5b301; }
+  .aux { cursor: pointer; }
   .care { margin-top: 10px; }
   .advice { margin-top: 10px; padding: 10px 12px; border-radius: 10px; font-size: .9em; background: rgba(245,179,1,.15); border-left: 3px solid #f5b301; }
   .endline.sub { margin: 0 0 0 26px; }
