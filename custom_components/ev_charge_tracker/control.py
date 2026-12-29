@@ -42,6 +42,8 @@ STOP_FORGET_S = 3600
 # Une puissance est stable ce délai après un changement de réglage
 LIMIT_SETTLE_S = 30
 LIMIT_RETRY_S = 15
+# La voiture garde un autre réglage (plafond choisi à la main, par exemple) : on n'insiste pas
+LIMIT_TRIES = 3
 LEARN_EVERY_S = 60
 # Écart plausible entre la prise et le réglage : au-delà, la voiture ne suit pas ou finit sa charge
 LEARN_RATIO = (0.7, 1.6)
@@ -108,6 +110,7 @@ class ControlMixin:
         self._limit_factor = 1.0
         self._limit_at: datetime | None = None
         self._limit_tried: datetime | None = None
+        self._limit_tries = 0
         self._limit_learned: datetime | None = None
 
     def _control_data(self) -> dict[str, Any]:
@@ -300,6 +303,7 @@ class ControlMixin:
         self.limit_setting = None
         self.power_followed = None
         self._limit_tried = None
+        self._limit_tries = 0
         self._check_limit(dt_util.utcnow())
         self._notify()
         self._schedule_save()
@@ -309,6 +313,7 @@ class ControlMixin:
         """Charge finie : le réglage de la voiture revient à ce qu'il était."""
         self.power_wish = self.limit_setting = self.power_followed = None
         self._limit_tried = None
+        self._limit_tries = 0
 
     def _read_limit(self) -> float | None:
         """Réglage actuel (W) ; retient aussi ses bornes, lisibles même quand la voiture dort."""
@@ -347,7 +352,7 @@ class ControlMixin:
                 self.vs["limited"] = True
             self._write_limit(value, self.limit_setting, now)
         elif self.limit_before is not None:
-            if abs(value - self.limit_before) < 1:
+            if abs(value - self.limit_before) < 1 or self._limit_tries >= LIMIT_TRIES:
                 self.limit_before = None
             else:
                 self._write_limit(value, self.limit_before, now)
@@ -359,11 +364,12 @@ class ControlMixin:
 
     @callback
     def _write_limit(self, current: float, wanted: float, now: datetime) -> None:
-        if abs(current - wanted) < 1:
+        if abs(current - wanted) < 1 or self._limit_tries >= LIMIT_TRIES:
             return
         if self._limit_tried and (now - self._limit_tried).total_seconds() < LIMIT_RETRY_S:
             return
         self._limit_tried = now
+        self._limit_tries += 1
         self.hass.async_create_task(self._async_write_limit(wanted))
 
     async def _async_write_limit(self, watts: float) -> None:

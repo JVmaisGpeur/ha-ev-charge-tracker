@@ -818,6 +818,21 @@ async def test_puissance_en_cours_de_charge(hass):
     assert sets[-1].data["value"] == 2 and tracker.power_wish is None
 
 
+async def test_reglage_garde_par_la_voiture(hass):
+    """La voiture garde un plafond plus bas : quelques essais, puis on n'insiste pas."""
+    await put_limit(hass, 1000)
+    tracker = await setup(hass, POWER)
+    await begin(hass, tracker)
+    sets = async_mock_service(hass, "number", "set_value")
+    await call(hass, "set_charge_power", power=2000)
+    for _ in range(6):
+        tracker._limit_tried = None
+        await put_limit(hass, 1000)
+    assert len(sets) == 3
+    await finish(hass, tracker)
+    assert tracker.limit_before is None
+
+
 async def test_puissance_refusee_sans_reglage(hass):
     tracker = await setup(hass, {**OLD, **CAR})
     assert main(hass)["charge_powers"] == [] and main(hass)["car_stop"] is False
