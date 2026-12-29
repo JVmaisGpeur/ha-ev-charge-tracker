@@ -223,7 +223,7 @@ async def test_mise_a_jour_depuis_1_5(hass):
     """Réglages et mémoire de la 1.5 : aucun détail, donc pas de bouton sur la carte."""
     tracker = await setup(hass, {**OLD, **CAR})
     saved = tracker._data()
-    saved.pop("details")
+    saved["vehicle"].pop("details")
     tracker._load(saved)
     attrs = hass.states.get("sensor.exemple_niveau_batterie").attributes
     assert tracker.reading("soc") == 40 and attrs["cells"] == [] and attrs["module_temps"] == []
