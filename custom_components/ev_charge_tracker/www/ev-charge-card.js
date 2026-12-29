@@ -9,7 +9,8 @@
  * confirm: true        (facultatif — demander confirmation avant d'arrêter la charge)
  */
 const DOMAIN = "ev_charge_tracker";
-const CARD_VERSION = "1.7.0";
+const SEE = "chef_orchestre_energie"; // facultatif : gestionnaire d'énergie de la maison
+const CARD_VERSION = "1.8.0";
 
 const SOURCES = [
   { key: "solaire", label: "src_solaire", icon: "mdi:solar-power-variant", color: "#f5b301" },
@@ -17,7 +18,7 @@ const SOURCES = [
   { key: "reseau", label: "src_reseau", icon: "mdi:transmission-tower", color: "#3f6fd8" },
 ];
 
-const HELP_KEYS = ["plugged", "target", "begin", "end", "power", "scheduled", "battery", "care", "session", "history"];
+const HELP_KEYS = ["plugged", "target", "begin", "end", "power", "scheduled", "battery", "care", "session", "history", "away"];
 
 const READINGS = [
   { key: "soh", icon: "mdi:battery-heart-variant", unit: "%", digits: 0 },
@@ -101,6 +102,14 @@ const I18N = {
     q_stop_soft: "Arrêter la charge de {name} ? La voiture s'arrête d'abord, puis la prise se coupe.",
     power: "Puissance de charge", power_max: "Au maximum", power_hint: "Environ {v} W à la prise. La charge durera plus longtemps.", power_free: "La voiture charge à sa puissance normale.",
     power_line: "limitée à {v} W", power_ignored: "La voiture ne suit pas la puissance demandée.",
+    by_hand: "Manuelle", by_see: "Gérée par SEE", see_solar: "Surplus solaire seulement", see_help: "Solaire et batteries",
+    see_solar_hint: "SEE suit le soleil : il règle la puissance, met la charge en pause s'il n'y en a pas assez et l'arrête au coucher du soleil. Un nuage peut faire acheter un peu de courant pendant quelques minutes.",
+    see_help_hint: "Le surplus solaire, plus les batteries de la maison jusqu'à leur niveau minimum, ou jusqu'à la réserve si elle est active. Ensuite, le surplus seul.",
+    see_now: "La charge démarre dès qu'il y a assez d'énergie.", see_later: "Pas avant {t}, puis dès qu'il y a assez d'énergie.",
+    see_run: "Gérée par <b>SEE</b>", see_wait_sun: "attend le soleil", see_wait_help: "attend le soleil ou les batteries", see_wait_limit: "en pause, limite du contrat atteinte",
+    see_from: "départ {t}", see_power: "environ {v} W", see_helped: "les batteries aident", st_wait: "En pause",
+    away: "Hors de chez vous : arrêt à <b>{v} %</b>", away_title: "Niveau d'arrêt hors de chez vous", away_mode: "Arrêt automatique", away_off: "Hors de chez vous : réglage injoignable pour l'instant",
+    away_hint: "Ce niveau reste en place : les choix faits pour une charge à la maison ne le changent pas.",
     cancel_plan: "Annuler la programmation", at: "à {t}", on_day: "{d} à {t}",
     help: {
       begin: "Par défaut, la charge démarre tout de suite. Choisissez une heure plus tard, par exemple en heures creuses : la prise reste coupée jusque-là, puis la charge démarre toute seule avec le niveau et l'heure de fin choisis. Cela fonctionne navigateur fermé et après un redémarrage de Home Assistant. Le bouton « Heures creuses » apparaît quand elles sont connues : lues dans l'intégration Tarifs électricité si elle est installée, sinon dans les réglages avancés du suivi.",
@@ -108,7 +117,8 @@ const I18N = {
       plugged: "Dit si la voiture est prête à être rechargée. Une charge le confirme toute seule ; c'est oublié dès que la voiture roule ou si la prise s'allume sans rien charger. Un pilote d'énergie peut s'en servir avant de lancer une charge.",
       target: "La prise est coupée quand la batterie atteint ce niveau. Si la voiture ne répond plus pendant la charge, le niveau est estimé avec l'énergie passée par la prise, si la capacité est connue. 80 % ménage la batterie au quotidien ; 100 % laisse la voiture finir seule.",
       end: "La prise est coupée à cette heure, même si la charge n'est pas finie. Fonctionne navigateur fermé.",
-      power: "Puissance soutirée à la prise. Une puissance plus basse suit mieux le soleil ou évite de dépasser votre abonnement, mais la charge dure plus longtemps. Les valeurs se précisent au fil des charges, en comparant le réglage de la voiture à la mesure de la prise. Le choix vaut pour cette charge seulement.",
+      power: "Puissance soutirée à la prise. Une puissance plus basse suit mieux le soleil ou évite de dépasser votre abonnement, mais la charge dure plus longtemps. Les valeurs se précisent au fil des charges, en comparant le réglage de la voiture à la mesure de la prise. Avec SEE, s'il est installé et connaît la voiture, la puissance peut suivre le soleil ; il n'y a alors pas d'heure de fin. Le choix vaut pour cette charge seulement.",
+      away: "Niveau gardé par la voiture ou par son boîtier, utilisé quand elle charge ailleurs, sans Home Assistant. Il n'agit que si l'arrêt automatique de la voiture est actif. Quand elle est loin, il ne peut pas être changé d'ici.",
       battery: "Dernières valeurs envoyées par la voiture. Quand elle dort, elles restent affichées avec l'heure du relevé. Un courant positif charge la batterie. Touchez une valeur pour voir son historique.",
       care: "Une charge compte comme partielle si la batterie a gagné au moins 2 % sans être pleine. Une charge à 100 % de temps en temps aide la voiture à recaler son niveau et peut lui permettre d'équilibrer ses modules. Les seuils sont indicatifs, pas une consigne du constructeur : changez-les dans les réglages avancés. Finissez-la de préférence juste avant de partir.",
       session: "Charge en cours ou dernière charge : énergie mesurée à la prise et son origine. Le rendement du chargeur compare l'énergie entrée dans la batterie à celle de la prise ; il n'apparaît que si la voiture a répondu pendant presque toute la charge.",
@@ -161,6 +171,14 @@ const I18N = {
     q_stop_soft: "Stop charging {name}? The car stops first, then the plug is turned off.",
     power: "Charging power", power_max: "Maximum", power_hint: "About {v} W at the plug. Charging will take longer.", power_free: "The car charges at its normal power.",
     power_line: "limited to {v} W", power_ignored: "The car does not follow the requested power.",
+    by_hand: "Manual", by_see: "Managed by SEE", see_solar: "Solar surplus only", see_help: "Solar and batteries",
+    see_solar_hint: "SEE follows the sun: it sets the power, pauses the charge when there is not enough and stops it at sunset. A cloud may cause a little power to be bought for a few minutes.",
+    see_help_hint: "The solar surplus, plus the home batteries down to their minimum level, or to the reserve if it is on. After that, the surplus alone.",
+    see_now: "Charging starts as soon as there is enough energy.", see_later: "Not before {t}, then as soon as there is enough energy.",
+    see_run: "Managed by <b>SEE</b>", see_wait_sun: "waiting for the sun", see_wait_help: "waiting for the sun or the batteries", see_wait_limit: "paused, contract limit reached",
+    see_from: "starts {t}", see_power: "about {v} W", see_helped: "the batteries are helping", st_wait: "Paused",
+    away: "Away from home: stop at <b>{v}%</b>", away_title: "Stop level away from home", away_mode: "Automatic stop", away_off: "Away from home: setting out of reach for now",
+    away_hint: "This level stays in place: choices made for a charge at home do not change it.",
     cancel_plan: "Cancel the schedule", at: "at {t}", on_day: "on {d} at {t}",
     help: {
       begin: "By default, charging starts right away. Pick a later time, for example off-peak: the plug stays off until then, and charging starts by itself with the chosen level and end time. Works with the browser closed and after a Home Assistant restart. The “Off-peak” button shows up when off-peak hours are known: read from the Tarifs électricité integration if installed, otherwise from the tracker's advanced settings.",
@@ -168,7 +186,8 @@ const I18N = {
       plugged: "Tells whether the car is ready to charge. A charge confirms it by itself; it is forgotten as soon as the car moves, or if the plug turns on and nothing charges. An energy manager can use it before starting a charge.",
       target: "The plug is turned off when the battery reaches this level. If the car goes silent while charging, the level is estimated from the plug's energy, provided the capacity is known. 80% is gentler for daily use; 100% lets the car finish by itself.",
       end: "The plug is turned off at this time, even if charging is not finished. Works with the browser closed.",
-      power: "Power drawn at the plug. A lower power follows the sun better or keeps you within your contract, but charging takes longer. The values get more accurate with each charge, by comparing the car's setting with the plug's reading. The choice applies to this charge only.",
+      power: "Power drawn at the plug. A lower power follows the sun better or keeps you within your contract, but charging takes longer. The values get more accurate with each charge, by comparing the car's setting with the plug's reading. With SEE, if installed and aware of the car, the power can follow the sun; there is no end time then. The choice applies to this charge only.",
+      away: "Level kept by the car or its add-on board, used when it charges elsewhere, without Home Assistant. It only works if the car's automatic stop is active. While the car is away, it cannot be changed from here.",
       battery: "Latest values sent by the car. While it sleeps they stay displayed with the time of the reading. A positive current charges the battery. Tap a value to see its history.",
       care: "A charge counts as partial if the battery gained at least 2% without being full. An occasional 100% charge helps the car recalibrate its level and may let it balance its modules. The thresholds are indicative, not a manufacturer rule: change them in the advanced settings. Preferably finish it right before leaving.",
       session: "Current or last charge: energy measured at the plug and where it came from. Charger efficiency compares the energy that entered the battery with the plug's; it only shows if the car answered during almost all of the charge.",
@@ -188,6 +207,8 @@ function tr(lang, key, vars = {}) {
   return text;
 }
 
+const esc = (v) => String(v).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
 class EvChargeCard extends HTMLElement {
   constructor() {
     super();
@@ -202,6 +223,9 @@ class EvChargeCard extends HTMLElement {
     this._target = 100;
     this._start = { kind: "now", value: "" };
     this._power = null; // null = sans limite
+    this._mode = "manual"; // ou, avec SEE : "solar", "help"
+    this._editAway = false;
+    this._awayLevel = null;
     this._help = null;
     this._error = null;
     this._images = {};
@@ -227,7 +251,7 @@ class EvChargeCard extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
-    if (this._confirm || this._editEnd) return; // ne pas redessiner pendant une saisie
+    if (this._confirm || this._editEnd || this._editAway) return; // ne pas redessiner pendant une saisie
     const sig = this._signature();
     if (sig !== this._lastSig) {
       this._lastSig = sig;
@@ -358,6 +382,7 @@ class EvChargeCard extends HTMLElement {
       m && JSON.stringify(m.attributes.scheduled_start), m && m.attributes.next_offpeak, m && m.attributes.offpeak_source,
       b && b.state, b && JSON.stringify(b.attributes.readings), b && b.attributes.measured_at, b && b.attributes.estimated,
       b && JSON.stringify([b.attributes.cells, b.attributes.module_temps]),
+      JSON.stringify(this._see()), JSON.stringify(this._away()),
     ];
     ids.push(this._id("charges_partielles"), this._id("derniere_charge_complete"), this._id("duree_restante"),
       `binary_sensor.${this._prefix()}_charge_complete_conseillee`);
@@ -423,12 +448,63 @@ class EvChargeCard extends HTMLElement {
       this._target = 100;
       this._start = { kind: "now", value: "" };
       this._power = null;
+      this._mode = "manual";
+      this._editAway = false;
       this._armTimer();
       this._render();
       return;
     }
     if (ev.target.closest("[data-stop-now]")) {
       this._guard(() => this._service("stop_charge", {}));
+      return;
+    }
+    const mode = ev.target.closest("[data-mode]");
+    if (mode) {
+      this._mode = mode.dataset.mode;
+      if (this._mode !== "manual" && this._start.kind === "offpeak") this._start = { kind: "now", value: "" };
+      this._armTimer();
+      this._render();
+      return;
+    }
+    if (ev.target.closest("[data-edit-away]")) {
+      this._closePanels(false);
+      this._editAway = true;
+      this._awayLevel = this._away().level;
+      this._armTimer();
+      this._render();
+      return;
+    }
+    const awayChip = ev.target.closest("[data-away-level]");
+    if (awayChip) {
+      this._awayLevel = Number(awayChip.dataset.awayLevel);
+      this._armTimer();
+      this._render();
+      return;
+    }
+    if (ev.target.closest("[data-save-away]")) {
+      const { id, level } = this._away();
+      const value = this._awayLevel;
+      this._closePanels(false);
+      this._guard(async () => {
+        if (value !== level) await this._hass.callService("number", "set_value", { entity_id: id, value });
+      });
+      return;
+    }
+    if (ev.target.closest("[data-edit-see]")) {
+      this._closePanels(false);
+      const run = this._seeRun();
+      // Charge en cours : seuls le niveau et la puissance changent ; sinon, toute la demande est refaite
+      if (run && run.running && this._plugOn()) this._editEnd = true;
+      else this._confirm = "on";
+      this._start = { kind: "now", value: "" };
+      this._endTime = "";
+      this._prefillSee();
+      this._armTimer();
+      this._render();
+      return;
+    }
+    if (ev.target.closest("[data-cancel-see]")) {
+      this._guard(() => this._seeCancel());
       return;
     }
     const watts = ev.target.closest("[data-power]");
@@ -461,21 +537,28 @@ class EvChargeCard extends HTMLElement {
     if (ask) {
       const action = ask.dataset.ask;
       if (this._config.confirm === false && action === "off") {
-        this._guard(() => this._service("stop_charge", {}));
+        this._stop();
         return;
       }
+      this._editAway = false;
       this._confirm = action;
       this._endTime = "";
       this._target = this._defaultTarget();
       this._start = { kind: "now", value: "" };
       this._power = null;
-      if (action === "on") this._prefillPlan();
+      this._mode = "manual";
+      if (action === "on") {
+        if (this._plan()) this._prefillPlan();
+        else this._prefillSee();
+      }
       this._armTimer();
       this._render();
       return;
     }
     if (ev.target.closest("[data-edit-plan]")) {
       this._confirm = "on";
+      this._mode = "manual";
+      this._editAway = false;
       this._prefillPlan();
       this._armTimer();
       this._render();
@@ -522,6 +605,8 @@ class EvChargeCard extends HTMLElement {
     }
     if (ev.target.closest("[data-edit-end]")) {
       this._editEnd = true;
+      this._editAway = false;
+      this._mode = "manual";
       this._endTime = this._endTimeValue() || "";
       this._target = (this._main && this._main.attributes.target_soc) || 100;
       this._power = (this._main && this._main.attributes.power_limit) || null;
@@ -536,6 +621,7 @@ class EvChargeCard extends HTMLElement {
       return;
     }
     if (ev.target.closest("[data-drop-end]")) {
+      this._mode = "manual";
       this._applyLimits("", 100, null);
       return;
     }
@@ -550,6 +636,14 @@ class EvChargeCard extends HTMLElement {
 
   _onInput(ev, rerender) {
     const t = ev.target;
+    if (t && t.dataset && t.dataset.away !== undefined) {
+      this._awayLevel = Number(t.value);
+      this._armTimer();
+      const out = this.shadowRoot.querySelector("[data-away-out]");
+      if (out) out.textContent = `${this._awayLevel} %`;
+      if (rerender) this._render();
+      return;
+    }
     if (t && t.dataset && t.dataset.target !== undefined) {
       this._target = Number(t.value);
       this._armTimer();
@@ -579,6 +673,7 @@ class EvChargeCard extends HTMLElement {
     clearTimeout(this._confirmTimer);
     this._confirm = null;
     this._editEnd = false;
+    this._editAway = false;
     if (render) {
       this._lastSig = "";
       this._render();
@@ -597,17 +692,166 @@ class EvChargeCard extends HTMLElement {
   }
 
   _confirmAction(action, endTime) {
-    if (action !== "on") return this._guard(() => this._service("stop_charge", {}));
+    if (action !== "on") return this._stop();
+    if (this._mode !== "manual") {
+      const at = this._startDate();
+      return this._guard(async () => {
+        await this._seeCharge(at);
+        // Une seule demande à la fois : celle du suivi partirait sans attendre le soleil
+        if (this._plan()) await this._service("cancel_scheduled_start", {});
+      });
+    }
     const data = { target_soc: this._hasSoc() ? this._target : 100 };
     if (endTime) data.end_time = endTime;
     if (this._power && this._powers().length) data.power = this._power;
     const start = this._startValue();
     if (start) data.start_time = start;
-    return this._guard(() => this._service("start_charge", data));
+    return this._guard(async () => {
+      if (this._seeRun()) await this._seeCancel();
+      await this._service("start_charge", data);
+    });
+  }
+
+  // Le suivi arrête d'abord, il ne dépend pas de SEE ; une demande prévue plus tard est gardée
+  _stop() {
+    const run = this._seeRun();
+    return this._guard(async () => {
+      await this._service("stop_charge", {});
+      if (run && run.running) await this._seeCancel();
+    });
+  }
+
+  // ------------------------------------------------------------------
+  // SEE (facultatif) : charge au surplus solaire, avec ou sans les batteries de la maison
+  // ------------------------------------------------------------------
+  _seeState() {
+    const services = this._hass.services || {};
+    if (!services[SEE] || !services[SEE].force_car_charge) return null;
+    const list = this._hass.entities || {};
+    if (this._seeList !== list) {
+      this._seeList = list;
+      const found = Object.values(list).find((e) => e.platform === SEE && e.translation_key === "night_plan");
+      this._seeId = found ? found.entity_id : null;
+    }
+    return (this._seeId && this._hass.states[this._seeId]) || null;
+  }
+
+  // null : SEE absent ou voiture inconnue de lui ; run : sa demande en cours pour cette voiture
+  _see() {
+    const s = this._seeState();
+    if (!s) return null;
+    const id = this._config.entity;
+    const run = (s.attributes.forcing && s.attributes.forcing.car) || null;
+    const car = (s.attributes.cars || []).find((c) => c.entity_id === id);
+    const mine = run && run.device_id === id ? run : null;
+    return car || mine ? { modes: !!(car && (car.powers || []).length), run: mine } : null;
+  }
+
+  _seeRun() {
+    const see = this._see();
+    return see && see.run;
+  }
+
+  _prefillSee() {
+    const run = this._seeRun();
+    if (!run) return;
+    this._mode = run.help ? "help" : run.solar ? "solar" : "manual";
+    this._target = Number(run.target) || 100;
+    this._power = run.power_w || null;
+    if (!run.running && new Date(run.at) > new Date()) this._start = { kind: "keep", value: run.at };
+  }
+
+  _seeCharge(at = null) {
+    const data = { entity_id: this._config.entity, target_soc: this._hasSoc() ? this._target : 100 };
+    if (at) data.at = at.toISOString();
+    if (this._mode === "help") data.battery_help = true;
+    else if (this._mode === "solar") data.solar_only = true;
+    else if (this._power) data.power_w = this._power;
+    return this._hass.callService(SEE, "force_car_charge", data);
+  }
+
+  _seeCancel() {
+    return this._hass.callService(SEE, "cancel_forcing", { what: ["car"] });
+  }
+
+  _seeLine() {
+    const run = this._seeRun();
+    if (!run) return "";
+    const parts = [this._t("see_run")];
+    if (run.solar) parts.push(this._t(run.help ? "see_help" : "see_solar"));
+    parts.push(this._t("sched_level", { v: Math.round(run.target) }));
+    if (!run.running && new Date(run.at) > new Date()) parts.push(this._t("see_from", { t: this._whenLabel(new Date(run.at)) }));
+    else if (!run.running || run.paused) parts.push(this._t(run.help ? "see_wait_help" : run.solar || !run.running ? "see_wait_sun" : "see_wait_limit"));
+    else {
+      const w = run.power_now || run.power_w;
+      if (w) parts.push(this._t("see_power", { v: Math.round(w) }));
+      if (run.helped) parts.push(this._t("see_helped"));
+    }
+    // Charge en marche : le grand bouton l'arrête déjà
+    const cancel = run.running && this._plugOn() ? "" : `<button class="link" data-cancel-see>${this._t("cancel")}</button>`;
+    return `<div class="endline"><ha-icon icon="mdi:solar-power-variant"></ha-icon><span>${parts.join(" · ")}</span>
+      <button class="link" data-edit-see>${this._t("edit")}</button>${cancel}</div>`;
+  }
+
+  _plugOn() {
+    const sw = this._main && this._hass.states[this._main.attributes.plug_switch_entity];
+    return !!sw && sw.state === "on";
+  }
+
+  // ------------------------------------------------------------------
+  // Hors de la maison : niveau d'arrêt gardé par la voiture
+  // ------------------------------------------------------------------
+  _away() {
+    const a = this._main ? this._main.attributes : {};
+    const s = a.away_level_entity && this._hass.states[a.away_level_entity];
+    if (!s) return { id: null };
+    const m = a.away_mode_entity && this._hass.states[a.away_mode_entity];
+    const known = m && !["unknown", "unavailable"].includes(m.state);
+    const num = (v, d) => (Number.isFinite(Number(v)) && v !== null && v !== undefined ? Number(v) : d);
+    return {
+      id: s.entity_id,
+      level: this._num(s.entity_id),
+      min: num(s.attributes.min, 0), max: num(s.attributes.max, 100), step: num(s.attributes.step, 1),
+      modeId: known ? m.entity_id : null,
+      mode: known ? (this._hass.formatEntityState ? this._hass.formatEntityState(m) : m.state) : null,
+    };
+  }
+
+  _awayBlock() {
+    const x = this._away();
+    if (!x.id) return "";
+    if (this._editAway && x.level !== null) {
+      const v = this._awayLevel;
+      const chips = [50, 60, 70, 80, 90, 100].filter((n) => n >= x.min && n <= x.max)
+        .map((n) => `<button class="chip-btn ${v === n ? "active" : ""}" data-away-level="${n}">${n} %</button>`).join("");
+      return `<div class="confirm start"><div class="endtime">
+          <div class="endtime-title"><ha-icon icon="mdi:home-export-outline"></ha-icon>${this._t("away_title")}</div>
+          <div class="chips">${chips}</div>
+          <div class="slider"><input type="range" min="${x.min}" max="${x.max}" step="${x.step}" data-away value="${v}" aria-label="${this._t("away_title")}"><b data-away-out>${v} %</b></div>
+          <div class="hint">${this._t("away_hint")}</div>
+        </div>
+        <div class="confirm-actions">
+          <button class="btn ghost" data-cancel>${this._t("cancel")}</button>
+          <button class="btn start" data-save-away>${this._t("validate")}</button>
+        </div></div>`;
+    }
+    const mode = x.mode === null ? "" :
+      `<span class="soft">${this._t("away_mode")} : <button class="link" data-info="${x.modeId}">${esc(x.mode)}</button></span>`;
+    return `<div class="endline"><ha-icon icon="mdi:home-export-outline"></ha-icon>
+        <span>${x.level === null ? this._t("away_off") : this._t("away", { v: this._fmt(x.level, 0) })}</span>
+        ${x.level === null ? "" : `<button class="link" data-edit-away>${this._t("edit")}</button>`}${this._ib("away")}</div>
+      ${mode ? `<div class="endline sub">${mode}</div>` : ""}
+      ${this._bubble("away")}`;
   }
 
   _applyLimits(endTime, target, power) {
+    const run = this._seeRun();
     return this._guard(async () => {
+      // SEE tient cette charge, ou va la tenir : c'est lui qui doit connaître le nouveau choix
+      if (this._mode !== "manual" || (run && run.running)) {
+        await this._seeCharge();
+        return;
+      }
       if (this._powers().length && power !== (this._main.attributes.power_limit || null)) {
         await this._service("set_charge_power", power ? { power } : {});
       }
@@ -746,12 +990,14 @@ class EvChargeCard extends HTMLElement {
       ${this._help === "begin" && offpeak ? `<div class="hint">${this._main.attributes.offpeak_source === "tariff" ? this._t("offpeak_tariff") : this._t("offpeak_settings")}</div>` : ""}
       <div class="chips">
         ${chip('data-begin="now"', this._t("now"), !start && s.kind !== "offpeak")}
-        ${offpeak ? chip('data-begin="offpeak"', this._t(this._offpeakNow() ? "offpeak_now" : "offpeak"), s.kind === "offpeak") : ""}
+        ${offpeak && this._mode === "manual" ? chip('data-begin="offpeak"', this._t(this._offpeakNow() ? "offpeak_now" : "offpeak"), s.kind === "offpeak") : ""}
         ${chip('data-begin="60"', "+1 h", false)}
         ${chip('data-begin="120"', "+2 h", false)}
         <input class="time-input" type="time" step="300" data-starttime value="${timeValue}" aria-label="${this._t("start_time")}">
       </div>
-      <div class="hint">${start ? this._t("starts_at", { t: this._whenLabel(start) }) : this._t("starts_now")}</div>
+      <div class="hint">${this._mode !== "manual"
+        ? start ? this._t("see_later", { t: this._whenLabel(start) }) : this._t("see_now")
+        : start ? this._t("starts_at", { t: this._whenLabel(start) }) : this._t("starts_now")}</div>
     </div>`;
   }
 
@@ -798,17 +1044,28 @@ class EvChargeCard extends HTMLElement {
 
   _powerPicker() {
     const powers = this._powers();
-    if (!powers.length) return "";
+    const see = this._see();
+    const modes = !!see && see.modes;
+    if (!powers.length && !modes) return "";
+    const auto = this._mode !== "manual";
     const v = this._power;
     // Les valeurs se précisent en cours de charge : la plus proche du choix reste cochée
     const near = v ? powers.reduce((x, y) => (Math.abs(y - v) < Math.abs(x - v) ? y : x)) : null;
     const chip = (w, label) =>
       `<button class="chip-btn ${w === near ? "active" : ""}" data-power="${w || ""}">${label}</button>`;
+    const tab = (mode, label, active) =>
+      `<button class="${active ? "active" : ""}" aria-pressed="${active}" ${active ? "" : `data-mode="${mode}"`}>${this._t(label)}</button>`;
+    const energy = (mode) =>
+      `<button class="chip-btn ${this._mode === mode ? "active" : ""}" data-mode="${mode}">${this._t(`see_${mode}`)}</button>`;
     return `<div class="endtime">
       <div class="endtime-title"><ha-icon icon="mdi:speedometer"></ha-icon>${this._t("power")} <span class="soft">${this._t("optional")}</span> ${this._ib("power")}</div>
       ${this._bubble("power")}
-      <div class="chips">${chip(null, this._t("power_max"))}${powers.map((w) => chip(w, `${w} W`)).join("")}</div>
-      <div class="hint">${v ? this._t("power_hint", { v: Math.round(v) }) : this._t("power_free")}</div>
+      ${modes ? `<div class="seg">${tab("manual", "by_hand", !auto)}${tab("solar", "by_see", auto)}</div>` : ""}
+      ${auto
+        ? `<div class="chips">${energy("solar")}${energy("help")}</div>
+          <div class="hint">${this._t(`see_${this._mode}_hint`)}</div>`
+        : `<div class="chips">${chip(null, this._t("power_max"))}${powers.map((w) => chip(w, `${w} W`)).join("")}</div>
+          <div class="hint">${v ? this._t("power_hint", { v: Math.round(v) }) : this._t("power_free")}</div>`}
     </div>`;
   }
 
@@ -959,6 +1216,7 @@ class EvChargeCard extends HTMLElement {
     const on = sw.state === "on";
     const unavailable = ["unavailable", "unknown"].includes(sw.state);
     const error = this._error ? `<div class="error">${this._error}</div>` : "";
+    const run = this._seeRun();
 
     if (this._main.attributes.stopping) {
       return `<div class="endline"><ha-icon icon="mdi:timer-sand"></ha-icon><span>${this._t("stopping")}</span></div>
@@ -974,7 +1232,7 @@ class EvChargeCard extends HTMLElement {
         : this._t("q_start", { name: title });
       return `<div class="confirm ${stop ? "stop" : "start"}">
         <div class="confirm-head"><ha-icon icon="mdi:help-circle-outline"></ha-icon><span class="confirm-text">${question}</span></div>
-        ${stop ? "" : this._targetPicker() + this._powerPicker() + this._startPicker() + this._timePicker()}
+        ${stop ? "" : this._targetPicker() + this._powerPicker() + this._startPicker() + (this._mode === "manual" ? this._timePicker() : "")}
         <div class="confirm-actions">
           <button class="btn ghost" data-cancel>${this._t("cancel")}</button>
           <button class="btn ${stop ? "stop" : "start"}" data-confirm>${stop ? this._t("yes_stop") : this._startDate() ? this._t("yes_plan") : this._t("yes_start")}</button>
@@ -984,7 +1242,7 @@ class EvChargeCard extends HTMLElement {
 
     if (this._editEnd) {
       return `<div class="confirm start">
-        ${this._targetPicker()}${this._powerPicker()}${this._timePicker()}
+        ${this._targetPicker()}${this._powerPicker()}${this._mode !== "manual" || (run && run.running) ? "" : this._timePicker()}
         <div class="confirm-actions">
           <button class="btn ghost" data-cancel>${this._t("cancel")}</button>
           <button class="btn start" data-save-end>${this._t("validate")}</button>
@@ -1001,7 +1259,7 @@ class EvChargeCard extends HTMLElement {
       end ? `${this._t("planned")} <b>${this._endTimeLabel(end)}</b>` : "",
       this._main.attributes.power_limit ? this._t("power_line", { v: Math.round(this._main.attributes.power_limit) }) : "",
     ].filter(Boolean).join(" · ");
-    const endLine = on && !unavailable
+    const endLine = on && !unavailable && !(run && run.running)
       ? limits
         ? `<div class="endline"><ha-icon icon="${target ? "mdi:battery-charging-80" : "mdi:clock-end"}"></ha-icon>
             <span>${limits}</span>
@@ -1014,7 +1272,7 @@ class EvChargeCard extends HTMLElement {
     return `<button class="control ${on ? "stop" : "start"}" data-ask="${on ? "off" : "on"}" ${unavailable ? "disabled" : ""}>
       <ha-icon icon="${unavailable ? "mdi:power-plug-off-outline" : icon}"></ha-icon>
       <span>${unavailable ? this._t("unavailable") : label}</span>
-    </button>${endLine}${ignored}${on ? "" : this._planLine()}${this._pluggedLine(live)}${error}`;
+    </button>${endLine}${ignored}${on ? "" : this._planLine()}${this._seeLine()}${this._pluggedLine(live)}${error}`;
   }
 
   // ------------------------------------------------------------------
@@ -1111,11 +1369,13 @@ class EvChargeCard extends HTMLElement {
     const power = this._num(a.plug_power_entity, 0);
     const sw = a.plug_switch_entity ? this._hass.states[a.plug_switch_entity] : null;
     const plugged = sw ? sw.state === "on" : null;
+    const seeRun = this._seeRun();
 
     let status = { text: this._t("st_idle"), cls: "idle", icon: "mdi:power-plug-off-outline" };
     if (a.stopping) status = { text: this._t("st_stopping"), cls: "ready", icon: "mdi:timer-sand" };
     else if (live) status = { text: this._t("st_live"), cls: "live", icon: "mdi:battery-charging" };
     else if (plugged) status = { text: this._t("st_ready"), cls: "ready", icon: "mdi:power-plug-outline" };
+    else if (sw && sw.state === "off" && seeRun && seeRun.running) status = { text: this._t("st_wait"), cls: "ready", icon: "mdi:pause-circle-outline" };
     else if (sw) status = { text: this._t("st_off"), cls: "idle", icon: "mdi:power-plug-off-outline" };
 
     const session = SOURCES.map((s) => ({ ...s, value: this._num(this._id(`session_${s.key}`)) || 0 }));
@@ -1151,6 +1411,7 @@ class EvChargeCard extends HTMLElement {
           </div>
         </div>
         ${this._renderControl(sw, live, title)}
+        ${this._awayBlock()}
         ${liveBar}
         ${this._renderBattery(live)}
 
@@ -1344,6 +1605,11 @@ const STYLE = `
   .cell.high i, .dot.high { background: #f5b301; }
   .care { margin-top: 10px; }
   .advice { margin-top: 10px; padding: 10px 12px; border-radius: 10px; font-size: .9em; background: rgba(245,179,1,.15); border-left: 3px solid #f5b301; }
+  .endline.sub { margin: 0 0 0 26px; }
+  .seg { display: flex; border: 1px solid var(--divider-color); border-radius: 10px; overflow: hidden; }
+  .seg button { flex: 1; padding: 8px 6px; border: none; background: var(--card-background-color, none); color: var(--primary-text-color);
+    font: inherit; font-size: .9em; cursor: pointer; }
+  .seg button.active { background: #2fb36b; color: #fff; font-weight: 600; cursor: default; }
   .slider { display: flex; align-items: center; gap: 10px; }
   .slider input { flex: 1; accent-color: #2fb36b; }
   .chip-btn:disabled { opacity: .4; cursor: default; }

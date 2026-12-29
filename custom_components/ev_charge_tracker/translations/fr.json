@@ -51,7 +51,9 @@
               "vehicle_charging": "Voiture en charge",
               "vehicle_invert": "Inverser le signe du courant et de la puissance",
               "vehicle_stop": "Arrêt de la charge par la voiture",
-              "vehicle_limit": "Limite de puissance de la voiture"
+              "vehicle_limit": "Limite de puissance de la voiture",
+              "vehicle_away_level": "Niveau d'arrêt hors de la maison",
+              "vehicle_away_mode": "Arrêt automatique de la voiture"
             },
             "data_description": {
               "vehicle_soc": "Pourcentage de charge. Nécessaire pour arrêter la charge à un niveau et compter les charges.",
@@ -70,7 +72,9 @@
               "vehicle_charging": "Confirme plus vite le début de la charge.",
               "vehicle_invert": "À cocher si le courant est négatif pendant la charge.",
               "vehicle_stop": "Bouton qui demande à la voiture d'arrêter la charge. La prise n'est coupée qu'ensuite, ou au bout de 30 secondes si la voiture n'obéit pas.",
-              "vehicle_limit": "Réglage de puissance de charge, en W ou en kW. La carte propose alors des puissances, comptées à la prise."
+              "vehicle_limit": "Réglage de puissance de charge, en W ou en kW. La carte propose alors des puissances, comptées à la prise.",
+              "vehicle_away_level": "Réglage gardé par la voiture (ou son boîtier), en %. La carte l'affiche et permet de le changer. Les choix faits pour une charge à la maison ne le modifient jamais.",
+              "vehicle_away_mode": "Réglage qui dit si cet arrêt est actif. La carte l'affiche à côté du niveau."
             }
           },
           "advanced": {
@@ -175,7 +179,9 @@
               "vehicle_charging": "Voiture en charge",
               "vehicle_invert": "Inverser le signe du courant et de la puissance",
               "vehicle_stop": "Arrêt de la charge par la voiture",
-              "vehicle_limit": "Limite de puissance de la voiture"
+              "vehicle_limit": "Limite de puissance de la voiture",
+              "vehicle_away_level": "Niveau d'arrêt hors de la maison",
+              "vehicle_away_mode": "Arrêt automatique de la voiture"
             },
             "data_description": {
               "vehicle_soc": "Pourcentage de charge. Nécessaire pour arrêter la charge à un niveau et compter les charges.",
@@ -194,7 +200,9 @@
               "vehicle_charging": "Confirme plus vite le début de la charge.",
               "vehicle_invert": "À cocher si le courant est négatif pendant la charge.",
               "vehicle_stop": "Bouton qui demande à la voiture d'arrêter la charge. La prise n'est coupée qu'ensuite, ou au bout de 30 secondes si la voiture n'obéit pas.",
-              "vehicle_limit": "Réglage de puissance de charge, en W ou en kW. La carte propose alors des puissances, comptées à la prise."
+              "vehicle_limit": "Réglage de puissance de charge, en W ou en kW. La carte propose alors des puissances, comptées à la prise.",
+              "vehicle_away_level": "Réglage gardé par la voiture (ou son boîtier), en %. La carte l'affiche et permet de le changer. Les choix faits pour une charge à la maison ne le modifient jamais.",
+              "vehicle_away_mode": "Réglage qui dit si cet arrêt est actif. La carte l'affiche à côté du niveau."
             }
           },
           "advanced": {

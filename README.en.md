@@ -1,7 +1,7 @@
 # 🔌 EV charge tracker — Home Assistant
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/)
-![Version](https://img.shields.io/badge/version-1.6.0-blue)
+![Version](https://img.shields.io/badge/version-1.8.0-blue)
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.1%2B-41BDF5)
 
 🇫🇷 [Français](README.md) · 🇬🇧 English
@@ -270,6 +270,24 @@ action: ev_charge_tracker.stop_charge
 data:
   entity_id: binary_sensor.zoe_en_charge
 ```
+
+### Charging managed by SEE
+
+With [SEE](https://github.com/JVmaisGpeur/ha-chef-orchestre-energie) 1.8.0 or later and a car whose power can be set, the **Start charging** window offers **Manual** or **Managed by SEE**:
+
+- **Solar surplus only**: SEE sets the power to follow the sun, pauses when there is not enough and stops at sunset.
+- **Solar and batteries**: the surplus, plus the home batteries down to their minimum level, or to the reserve if it is on.
+
+The choice applies to this charge. There is no end time in this mode. Without SEE this choice does not appear and everything else works.
+
+### Stop level away from home
+
+If your car, or an add-on board, can stop by itself at a level, pick under **Connected car**:
+
+- **Stop level away from home** (`number`, in %): shown on the card, where you can change it.
+- **Automatic stop by the car** (`select` or switch): shown next to it, so you know whether the stop is active.
+
+The integration never changes these settings on its own, and choices made for a charge at home leave them alone. They are out of reach while the car is away.
 
 ## 📣 Notifications
 

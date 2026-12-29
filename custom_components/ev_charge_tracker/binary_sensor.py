@@ -12,7 +12,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import EvChargeConfigEntry
-from .const import CONF_PLUG_ENERGY, CONF_PLUG_POWER, CONF_PLUG_SWITCH
+from .const import CONF_AWAY_LEVEL, CONF_AWAY_MODE, CONF_PLUG_ENERGY, CONF_PLUG_POWER, CONF_PLUG_SWITCH
 from .entity import EvChargeEntity
 from .tracker import ChargeTracker
 
@@ -67,6 +67,9 @@ class EvChargingBinarySensor(EvChargeEntity, BinarySensorEntity):
             "charge_powers": self.tracker.charge_powers,
             "power_limit": self.tracker.power_wish,
             "power_followed": self.tracker.power_followed,
+            # Arrêt gardé par la voiture, hors de la maison
+            "away_level_entity": cfg.get(CONF_AWAY_LEVEL),
+            "away_mode_entity": cfg.get(CONF_AWAY_MODE),
         }
 
 

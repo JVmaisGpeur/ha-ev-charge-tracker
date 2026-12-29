@@ -895,3 +895,42 @@ async def test_mise_a_jour_depuis_1_6(hass):
     await begin(hass, tracker)
     await call(hass, "stop_charge")
     assert len(off) == 1 and tracker.stopping is None
+
+
+async def test_arret_hors_de_la_maison(hass):
+    """Réglages gardés par la voiture : donnés à la carte, jamais modifiés par une charge à la maison."""
+    away = {"vehicle_away_level": "number.auto_arret", "vehicle_away_mode": "select.auto_arret_auto"}
+    hass.states.async_set("number.auto_arret", "80", {"min": 50, "max": 100, "step": 1})
+    hass.states.async_set("select.auto_arret_auto", "Ailleurs")
+    sets = async_mock_service(hass, "number", "set_value")
+    async_mock_service(hass, "switch", "turn_on")
+    async_mock_service(hass, "switch", "turn_off")
+    tracker = await setup(hass, {**OLD, **CAR, **away})
+    assert main(hass)["away_level_entity"] == "number.auto_arret"
+    assert main(hass)["away_mode_entity"] == "select.auto_arret_auto"
+    await call(hass, "start_charge", target_soc=90)
+    await begin(hass, tracker)
+    await call(hass, "set_target_soc", target_soc=70)
+    await finish(hass, tracker)
+    assert not sets and tracker.target_soc is None
+
+
+async def test_mise_a_jour_depuis_1_7(hass):
+    """Sans les nouveaux réglages, rien n'apparaît ; on peut les choisir, puis les retirer."""
+    tracker = await setup(hass, {**OLD, **CAR})
+    entry = tracker.entry
+    assert main(hass)["away_level_entity"] is None and main(hass)["away_mode_entity"] is None
+    flat = {k: v for k, v in OLD.items() if k not in ("name", "threshold", "delay_on", "delay_off")}
+    adv = {k: OLD[k] for k in ("threshold", "delay_on", "delay_off")}
+    for vehicle, wanted in (
+        ({"vehicle_soc": SOC, "vehicle_away_level": "number.auto_arret", "vehicle_away_mode": "switch.auto_arret"},
+         "number.auto_arret"),
+        ({"vehicle_soc": SOC}, None),
+    ):
+        r = await hass.config_entries.options.async_init(entry.entry_id)
+        voluptuous_serialize.convert(r["data_schema"], custom_serializer=cv.custom_serializer)
+        r = await hass.config_entries.options.async_configure(
+            r["flow_id"], {**flat, "vehicle": vehicle, "notifications": {}, "advanced": adv})
+        assert r["type"] is FlowResultType.CREATE_ENTRY, r
+        await hass.async_block_till_done()
+        assert main(hass)["away_level_entity"] == wanted

@@ -51,7 +51,9 @@
               "vehicle_charging": "Car charging",
               "vehicle_invert": "Invert current and power sign",
               "vehicle_stop": "Car's stop charging button",
-              "vehicle_limit": "Car's power limit"
+              "vehicle_limit": "Car's power limit",
+              "vehicle_away_level": "Stop level away from home",
+              "vehicle_away_mode": "Automatic stop by the car"
             },
             "data_description": {
               "vehicle_soc": "Charge percentage. Needed to stop at a level and count charges.",
@@ -70,7 +72,9 @@
               "vehicle_charging": "Confirms the start of charging sooner.",
               "vehicle_invert": "Tick if the current is negative while charging.",
               "vehicle_stop": "Button asking the car to stop charging. The plug is turned off only afterwards, or after 30 seconds if the car does not obey.",
-              "vehicle_limit": "Charging power setting, in W or kW. The card then offers power levels, counted at the plug."
+              "vehicle_limit": "Charging power setting, in W or kW. The card then offers power levels, counted at the plug.",
+              "vehicle_away_level": "Setting kept by the car (or its add-on board), in %. The card shows it and lets you change it. Choices made for a charge at home never change it.",
+              "vehicle_away_mode": "Setting that tells whether this stop is active. The card shows it next to the level."
             }
           },
           "advanced": {
@@ -175,7 +179,9 @@
               "vehicle_charging": "Car charging",
               "vehicle_invert": "Invert current and power sign",
               "vehicle_stop": "Car's stop charging button",
-              "vehicle_limit": "Car's power limit"
+              "vehicle_limit": "Car's power limit",
+              "vehicle_away_level": "Stop level away from home",
+              "vehicle_away_mode": "Automatic stop by the car"
             },
             "data_description": {
               "vehicle_soc": "Charge percentage. Needed to stop at a level and count charges.",
@@ -194,7 +200,9 @@
               "vehicle_charging": "Confirms the start of charging sooner.",
               "vehicle_invert": "Tick if the current is negative while charging.",
               "vehicle_stop": "Button asking the car to stop charging. The plug is turned off only afterwards, or after 30 seconds if the car does not obey.",
-              "vehicle_limit": "Charging power setting, in W or kW. The card then offers power levels, counted at the plug."
+              "vehicle_limit": "Charging power setting, in W or kW. The card then offers power levels, counted at the plug.",
+              "vehicle_away_level": "Setting kept by the car (or its add-on board), in %. The card shows it and lets you change it. Choices made for a charge at home never change it.",
+              "vehicle_away_mode": "Setting that tells whether this stop is active. The card shows it next to the level."
             }
           },
           "advanced": {

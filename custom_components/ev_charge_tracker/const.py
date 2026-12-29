@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "ev_charge_tracker"
-VERSION = "1.7.0"
+VERSION = "1.8.0"
 
 STATIC_URL = f"/{DOMAIN}_static"
 CARD_FILENAME = "ev-charge-card.js"
@@ -45,6 +45,9 @@ VEHICLE_DETAILS = {"cells": CONF_VEHICLE_CELLS, "module_temps": CONF_VEHICLE_MOD
 # Commandes de la voiture (facultatif) : arrêt de la charge et limite de puissance
 CONF_VEHICLE_STOP = "vehicle_stop"
 CONF_VEHICLE_LIMIT = "vehicle_limit"
+# Arrêt gardé par la voiture, pour les charges hors de la maison (facultatif) : montré et réglé par la carte
+CONF_AWAY_LEVEL = "vehicle_away_level"
+CONF_AWAY_MODE = "vehicle_away_mode"
 SECTION_NOTIFY = "notifications"
 CONF_NOTIFY_TARGETS = "notify_targets"
 CONF_NOTIFY_ON = "notify_on"

@@ -13,6 +13,8 @@ from homeassistant.helpers import selector
 from homeassistant.util import slugify
 
 from .const import (
+    CONF_AWAY_LEVEL,
+    CONF_AWAY_MODE,
     CONF_BATTERY_INVERT,
     CONF_BATTERY_POWER,
     CONF_CAPACITY,
@@ -100,6 +102,12 @@ def _vehicle_schema() -> vol.Schema:
     )
     fields[vol.Optional(CONF_VEHICLE_LIMIT)] = selector.EntitySelector(
         selector.EntitySelectorConfig(domain="number")
+    )
+    fields[vol.Optional(CONF_AWAY_LEVEL)] = selector.EntitySelector(
+        selector.EntitySelectorConfig(domain="number")
+    )
+    fields[vol.Optional(CONF_AWAY_MODE)] = selector.EntitySelector(
+        selector.EntitySelectorConfig(domain=["select", "input_select", "switch", "input_boolean"])
     )
     return vol.Schema(fields)
 

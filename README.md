@@ -1,7 +1,7 @@
 # 🔌 Suivi de recharge VE — Home Assistant
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/)
-![Version](https://img.shields.io/badge/version-1.6.0-blue)
+![Version](https://img.shields.io/badge/version-1.8.0-blue)
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.1%2B-41BDF5)
 
 🇫🇷 Français · 🇬🇧 [English](README.en.md)
@@ -274,6 +274,24 @@ action: ev_charge_tracker.stop_charge
 data:
   entity_id: binary_sensor.zoe_en_charge
 ```
+
+### Charge gérée par SEE
+
+Avec [SEE](https://github.com/JVmaisGpeur/ha-chef-orchestre-energie) 1.8.0 ou plus récent et une voiture dont la puissance est réglable, la fenêtre **Démarrer la charge** propose **Manuelle** ou **Gérée par SEE** :
+
+- **Surplus solaire seulement** : SEE règle la puissance selon le soleil, met en pause s'il n'y en a pas assez et arrête au coucher du soleil.
+- **Solaire et batteries** : le surplus, plus les batteries de la maison jusqu'à leur niveau minimum, ou jusqu'à la réserve si elle est active.
+
+Le choix vaut pour cette charge. Il n'y a pas d'heure de fin dans ce mode. Sans SEE, ce choix n'apparaît pas et tout le reste fonctionne.
+
+### Niveau d'arrêt hors de la maison
+
+Si votre voiture, ou un boîtier ajouté, sait s'arrêter seule à un niveau, choisissez dans **Voiture connectée** :
+
+- **Niveau d'arrêt hors de la maison** (`number`, en %) : affiché sur la carte et modifiable.
+- **Arrêt automatique de la voiture** (`select` ou interrupteur) : montré à côté, pour savoir si l'arrêt est actif.
+
+L'intégration ne change jamais ces réglages d'elle-même, et les choix faits pour une charge à la maison n'y touchent pas. Quand la voiture est loin, ils ne sont pas joignables.
 
 ## 📣 Notifications
 
