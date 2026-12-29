@@ -27,6 +27,8 @@ from .const import (
     CONF_OFFPEAK_WEEKEND,
     CONF_VEHICLE_CHARGING,
     CONF_VEHICLE_INVERT,
+    CONF_VEHICLE_LIMIT,
+    CONF_VEHICLE_STOP,
     DEFAULT_CAPACITY,
     DEFAULT_FULL_LEVEL,
     DEFAULT_MAX_DAYS,
@@ -93,6 +95,12 @@ def _vehicle_schema() -> vol.Schema:
         selector.EntitySelectorConfig(domain="binary_sensor")
     )
     fields[vol.Optional(CONF_VEHICLE_INVERT, default=False)] = _BOOL
+    fields[vol.Optional(CONF_VEHICLE_STOP)] = selector.EntitySelector(
+        selector.EntitySelectorConfig(domain="button")
+    )
+    fields[vol.Optional(CONF_VEHICLE_LIMIT)] = selector.EntitySelector(
+        selector.EntitySelectorConfig(domain="number")
+    )
     return vol.Schema(fields)
 
 

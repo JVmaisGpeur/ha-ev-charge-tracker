@@ -49,7 +49,9 @@
               "vehicle_cells": "Cells: voltages",
               "vehicle_module_temps": "Modules: temperatures",
               "vehicle_charging": "Car charging",
-              "vehicle_invert": "Invert current and power sign"
+              "vehicle_invert": "Invert current and power sign",
+              "vehicle_stop": "Car's stop charging button",
+              "vehicle_limit": "Car's power limit"
             },
             "data_description": {
               "vehicle_soc": "Charge percentage. Needed to stop at a level and count charges.",
@@ -66,7 +68,9 @@
               "vehicle_cells": "One sensor per cell, in order. Adds the “Battery details” button to the card.",
               "vehicle_module_temps": "One sensor per module, in order.",
               "vehicle_charging": "Confirms the start of charging sooner.",
-              "vehicle_invert": "Tick if the current is negative while charging."
+              "vehicle_invert": "Tick if the current is negative while charging.",
+              "vehicle_stop": "Button asking the car to stop charging. The plug is turned off only afterwards, or after 30 seconds if the car does not obey.",
+              "vehicle_limit": "Charging power setting, in W or kW. The card then offers power levels, counted at the plug."
             }
           },
           "advanced": {
@@ -169,7 +173,9 @@
               "vehicle_cells": "Cells: voltages",
               "vehicle_module_temps": "Modules: temperatures",
               "vehicle_charging": "Car charging",
-              "vehicle_invert": "Invert current and power sign"
+              "vehicle_invert": "Invert current and power sign",
+              "vehicle_stop": "Car's stop charging button",
+              "vehicle_limit": "Car's power limit"
             },
             "data_description": {
               "vehicle_soc": "Charge percentage. Needed to stop at a level and count charges.",
@@ -186,7 +192,9 @@
               "vehicle_cells": "One sensor per cell, in order. Adds the “Battery details” button to the card.",
               "vehicle_module_temps": "One sensor per module, in order.",
               "vehicle_charging": "Confirms the start of charging sooner.",
-              "vehicle_invert": "Tick if the current is negative while charging."
+              "vehicle_invert": "Tick if the current is negative while charging.",
+              "vehicle_stop": "Button asking the car to stop charging. The plug is turned off only afterwards, or after 30 seconds if the car does not obey.",
+              "vehicle_limit": "Charging power setting, in W or kW. The card then offers power levels, counted at the plug."
             }
           },
           "advanced": {
@@ -438,6 +446,10 @@
         "require_plugged": {
           "name": "Require plugged in",
           "description": "Refuses to start unless confirmed plugged in."
+        },
+        "power": {
+          "name": "Power",
+          "description": "Optional. Limit in watts at the plug, for this charge only."
         }
       }
     },
@@ -448,6 +460,30 @@
         "entity_id": {
           "name": "Vehicle",
           "description": "The vehicle's “Charging” sensor."
+        }
+      }
+    },
+    "stop_charge": {
+      "name": "Stop charging",
+      "description": "The car stops charging, then the plug is turned off. Called a second time, or without a stop button configured, turns the plug off right away.",
+      "fields": {
+        "entity_id": {
+          "name": "Vehicle",
+          "description": "The vehicle's “Charging” sensor."
+        }
+      }
+    },
+    "set_charge_power": {
+      "name": "Set charging power",
+      "description": "Limits the current charge to this power, measured at the plug. Without a power, the limit is removed.",
+      "fields": {
+        "entity_id": {
+          "name": "Vehicle",
+          "description": "The vehicle's “Charging” sensor."
+        },
+        "power": {
+          "name": "Power",
+          "description": "In watts at the plug. The closest possible value below is used."
         }
       }
     }

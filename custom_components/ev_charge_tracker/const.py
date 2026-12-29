@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "ev_charge_tracker"
-VERSION = "1.6.0"
+VERSION = "1.7.0"
 
 STATIC_URL = f"/{DOMAIN}_static"
 CARD_FILENAME = "ev-charge-card.js"
@@ -42,6 +42,9 @@ VEHICLE_SENSORS = {
 CONF_VEHICLE_CELLS = "vehicle_cells"
 CONF_VEHICLE_MODULE_TEMPS = "vehicle_module_temps"
 VEHICLE_DETAILS = {"cells": CONF_VEHICLE_CELLS, "module_temps": CONF_VEHICLE_MODULE_TEMPS}
+# Commandes de la voiture (facultatif) : arrêt de la charge et limite de puissance
+CONF_VEHICLE_STOP = "vehicle_stop"
+CONF_VEHICLE_LIMIT = "vehicle_limit"
 SECTION_NOTIFY = "notifications"
 CONF_NOTIFY_TARGETS = "notify_targets"
 CONF_NOTIFY_ON = "notify_on"
@@ -94,6 +97,9 @@ SERVICE_SET_TARGET = "set_target_soc"
 SERVICE_CANCEL_TARGET = "cancel_target_soc"
 SERVICE_SET_PLUGGED = "set_plugged"
 SERVICE_START_CHARGE = "start_charge"
+SERVICE_STOP_CHARGE = "stop_charge"
+SERVICE_SET_POWER = "set_charge_power"
+ATTR_POWER = "power"
 ATTR_TARGET = "target_soc"
 ATTR_PLUGGED = "plugged"
 ATTR_REQUIRE_PLUGGED = "require_plugged"

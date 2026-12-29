@@ -75,6 +75,7 @@ class PlanMixin:
             "target_soc": self.plan.get("target"),
             "end_time": dt_util.as_local(end).isoformat() if end else None,
             "require_plugged": bool(self.plan.get("require_plugged")),
+            "power": self.plan.get("power"),
         }
 
     @property
@@ -87,9 +88,15 @@ class PlanMixin:
         return round(value, 2) if value is not None else None
 
     @property
+    def plan_power(self) -> float | None:
+        """Puissance attendue à la prise (W) : celle apprise, ou celle demandée si elle est plus basse."""
+        known = [w for w in ((self.plan or {}).get("power"), self.charge_power) if w]
+        return min(known) if self.plan and known else None
+
+    @property
     def plan_minutes(self) -> int | None:
         """Durée estimée (min), avec la puissance de charge apprise ; bornée par l'heure de fin."""
-        minutes = battery.minutes(self.plan_energy, self.charge_power)
+        minutes = battery.minutes(self.plan_energy, self.plan_power)
         start, end = self.plan_start, self.plan_end
         if minutes is not None and start is not None and end is not None:
             minutes = min(minutes, round((end - start).total_seconds() / 60))
@@ -156,7 +163,12 @@ class PlanMixin:
     # -- Programmer / annuler --------------------------------------------
     @callback
     def schedule_start(
-        self, start: datetime, target: float, end: datetime | None, require_plugged: bool
+        self,
+        start: datetime,
+        target: float,
+        end: datetime | None,
+        require_plugged: bool,
+        power: float | None = None,
     ) -> None:
         """Programme la charge ; la prise est coupée si elle était allumée."""
         self.plan = {
@@ -164,14 +176,10 @@ class PlanMixin:
             "target": None if target >= 100 else float(target),
             "end": dt_util.as_utc(end).isoformat() if end else None,
             "require_plugged": require_plugged,
+            "power": power,
         }
         self._plan_retry_until = None
-        switch = self.cfg.get(CONF_PLUG_SWITCH)
-        state = self.hass.states.get(switch) if switch else None
-        if state is not None and state.state == "on":
-            self.hass.async_create_task(
-                self.hass.services.async_call("switch", "turn_off", {"entity_id": switch}, blocking=True)
-            )
+        self.hass.async_create_task(self.async_stop_charge("schedule"))
         self._arm_plan()
         self._notify()
         self._schedule_save()
@@ -235,6 +243,10 @@ class PlanMixin:
         if plan.get("require_plugged") and not self.plugged:
             self._plan_failed("not_plugged")
             return
+        if self.stopping is not None:
+            # La charge précédente finit de s'arrêter : elle doit être coupée avant de repartir
+            self._plan_unsub = async_call_later(self.hass, 5, self._handle_plan_time)
+            return
         target = plan.get("target")
         level = self.soc
         if target is not None and level is not None and level >= target:
@@ -264,6 +276,7 @@ class PlanMixin:
                 self._plan_retry_until = until
                 self.target_soc = None
                 self._clear_stop()
+                self._release_limit()
                 self._changed()
         if error is None:
             self._fire_plan(True, None, plan)
@@ -284,6 +297,7 @@ class PlanMixin:
             self._fire_plan(True, None)
         self._drop_plan()
         self.target_soc = plan.get("target")
+        self.set_power(plan.get("power"))
         if end is not None:
             self.set_stop(end)
         else:

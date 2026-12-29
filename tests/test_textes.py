@@ -37,7 +37,7 @@ def test_champs_traduits():
     fr = _load("translations/fr.json")
     for step in (fr["config"]["step"]["user"], fr["options"]["step"]["init"]):
         assert {f"vehicle_{k}" for k in sensors} <= set(step["sections"]["vehicle"]["data"])
-        assert {"vehicle_cells", "vehicle_module_temps"} <= set(step["sections"]["vehicle"]["data"])
+        assert {"vehicle_cells", "vehicle_module_temps", "vehicle_stop", "vehicle_limit"} <= set(step["sections"]["vehicle"]["data"])
         assert {"threshold", "default_target", "max_partial"} <= set(step["sections"]["advanced"]["data"])
 
 

@@ -49,7 +49,9 @@
               "vehicle_cells": "Cellules : tensions",
               "vehicle_module_temps": "Modules : températures",
               "vehicle_charging": "Voiture en charge",
-              "vehicle_invert": "Inverser le signe du courant et de la puissance"
+              "vehicle_invert": "Inverser le signe du courant et de la puissance",
+              "vehicle_stop": "Arrêt de la charge par la voiture",
+              "vehicle_limit": "Limite de puissance de la voiture"
             },
             "data_description": {
               "vehicle_soc": "Pourcentage de charge. Nécessaire pour arrêter la charge à un niveau et compter les charges.",
@@ -66,7 +68,9 @@
               "vehicle_cells": "Un capteur par cellule, dans l'ordre. Ajoute le bouton « Détails batterie » sur la carte.",
               "vehicle_module_temps": "Un capteur par module, dans l'ordre.",
               "vehicle_charging": "Confirme plus vite le début de la charge.",
-              "vehicle_invert": "À cocher si le courant est négatif pendant la charge."
+              "vehicle_invert": "À cocher si le courant est négatif pendant la charge.",
+              "vehicle_stop": "Bouton qui demande à la voiture d'arrêter la charge. La prise n'est coupée qu'ensuite, ou au bout de 30 secondes si la voiture n'obéit pas.",
+              "vehicle_limit": "Réglage de puissance de charge, en W ou en kW. La carte propose alors des puissances, comptées à la prise."
             }
           },
           "advanced": {
@@ -169,7 +173,9 @@
               "vehicle_cells": "Cellules : tensions",
               "vehicle_module_temps": "Modules : températures",
               "vehicle_charging": "Voiture en charge",
-              "vehicle_invert": "Inverser le signe du courant et de la puissance"
+              "vehicle_invert": "Inverser le signe du courant et de la puissance",
+              "vehicle_stop": "Arrêt de la charge par la voiture",
+              "vehicle_limit": "Limite de puissance de la voiture"
             },
             "data_description": {
               "vehicle_soc": "Pourcentage de charge. Nécessaire pour arrêter la charge à un niveau et compter les charges.",
@@ -186,7 +192,9 @@
               "vehicle_cells": "Un capteur par cellule, dans l'ordre. Ajoute le bouton « Détails batterie » sur la carte.",
               "vehicle_module_temps": "Un capteur par module, dans l'ordre.",
               "vehicle_charging": "Confirme plus vite le début de la charge.",
-              "vehicle_invert": "À cocher si le courant est négatif pendant la charge."
+              "vehicle_invert": "À cocher si le courant est négatif pendant la charge.",
+              "vehicle_stop": "Bouton qui demande à la voiture d'arrêter la charge. La prise n'est coupée qu'ensuite, ou au bout de 30 secondes si la voiture n'obéit pas.",
+              "vehicle_limit": "Réglage de puissance de charge, en W ou en kW. La carte propose alors des puissances, comptées à la prise."
             }
           },
           "advanced": {
@@ -438,6 +446,10 @@
         "require_plugged": {
           "name": "Exiger le branchement",
           "description": "Refuse de démarrer si le branchement n'est pas confirmé."
+        },
+        "power": {
+          "name": "Puissance",
+          "description": "Facultatif. Limite en watts à la prise, pour cette charge seulement."
         }
       }
     },
@@ -448,6 +460,30 @@
         "entity_id": {
           "name": "Véhicule",
           "description": "Capteur « En charge » du véhicule."
+        }
+      }
+    },
+    "stop_charge": {
+      "name": "Arrêter la charge",
+      "description": "La voiture arrête la charge, puis la prise est coupée. Appelée une seconde fois, ou sans bouton d'arrêt réglé, coupe la prise tout de suite.",
+      "fields": {
+        "entity_id": {
+          "name": "Véhicule",
+          "description": "Capteur « En charge » du véhicule."
+        }
+      }
+    },
+    "set_charge_power": {
+      "name": "Régler la puissance de charge",
+      "description": "Limite la charge en cours à cette puissance, mesurée à la prise. Sans puissance, la limite est retirée.",
+      "fields": {
+        "entity_id": {
+          "name": "Véhicule",
+          "description": "Capteur « En charge » du véhicule."
+        },
+        "power": {
+          "name": "Puissance",
+          "description": "En watts à la prise. La valeur possible juste en dessous est utilisée."
         }
       }
     }

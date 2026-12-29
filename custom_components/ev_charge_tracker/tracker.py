@@ -57,13 +57,13 @@ from .const import (
     DEFAULT_THRESHOLD,
     DOMAIN,
     STATIC_URL,
-    EVENT_END_TIME_REACHED,
     EVENT_SESSION_ENDED,
     EVENT_SESSION_STARTED,
     TOTAL_KEYS,
     UPDATE_INTERVAL_S,
 )
 
+from .control import ControlMixin
 from .notifications import NotifyMixin
 from .planning import PlanMixin
 from .vehicle import VehicleMixin
@@ -93,7 +93,7 @@ def _parse_dt(value: str | None) -> datetime | None:
     return dt_util.parse_datetime(value)
 
 
-class ChargeTracker(VehicleMixin, PlanMixin, NotifyMixin):
+class ChargeTracker(VehicleMixin, ControlMixin, PlanMixin, NotifyMixin):
     """Calcule les sources, l'énergie, les coûts et les sessions de recharge."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -128,6 +128,7 @@ class ChargeTracker(VehicleMixin, PlanMixin, NotifyMixin):
         self._active_since: datetime | None = None
         self._unsubs: list[CALLBACK_TYPE] = []
         self._init_vehicle()
+        self._init_control()
         self._init_plan()
 
     # ------------------------------------------------------------------
@@ -195,6 +196,7 @@ class ChargeTracker(VehicleMixin, PlanMixin, NotifyMixin):
             )
             if e
         ]
+        self._control_start()
         self._sample()
         self._last_calc = dt_util.utcnow()
         self._unsubs.append(
@@ -219,6 +221,7 @@ class ChargeTracker(VehicleMixin, PlanMixin, NotifyMixin):
         self._unsubs.clear()
         self._cancel_pending()
         self._cancel_no_power()
+        self._control_unload()
         if self._stop_unsub:
             self._stop_unsub()
             self._stop_unsub = None
@@ -243,6 +246,7 @@ class ChargeTracker(VehicleMixin, PlanMixin, NotifyMixin):
             "charging": self.charging,
             "stop_at": self.stop_at.isoformat() if self.stop_at else None,
             "vehicle": self._vehicle_data(),
+            "control": self._control_data(),
             "plan": self.plan,
         }
 
@@ -253,6 +257,7 @@ class ChargeTracker(VehicleMixin, PlanMixin, NotifyMixin):
         self.end = data.get("end")
         self.charging = bool(data.get("charging", False))
         self._vehicle_load(data.get("vehicle") or {})
+        self._control_load(data.get("control") or {})
         stop_at = _parse_dt(data.get("stop_at"))
         self.stop_at = dt_util.as_utc(stop_at) if stop_at else None
         plan = data.get("plan")
@@ -366,6 +371,9 @@ class ChargeTracker(VehicleMixin, PlanMixin, NotifyMixin):
                 self._cancel_no_power()
                 self._clear_stop()
                 self.target_soc = None
+                self._release_limit()
+                if self.stopping is not None and not self._cutting:
+                    self._stop_finished()
             elif new == "on" and old == "off":
                 self._switched_on()
                 self._plan_switched_on()
@@ -385,7 +393,9 @@ class ChargeTracker(VehicleMixin, PlanMixin, NotifyMixin):
         self._integrate(now)
         self._sample()
         self._check_charging()
+        self._check_stopping()
         self._check_target()
+        self._check_limit(now)
         self._check_advice()
         self._notify()
         self._schedule_save()
@@ -539,11 +549,17 @@ class ChargeTracker(VehicleMixin, PlanMixin, NotifyMixin):
         self.charging = False
         self.end = self._snapshot(now - timedelta(seconds=self.delay_off))
         self._clear_stop()
+        aimed = self.target_soc is not None
+        self._release_limit()
         self._vehicle_session_end(self.session()["energy"])
         self.hass.bus.async_fire(
             EVENT_SESSION_ENDED, {"entry_id": self.entry.entry_id, "name": self.name, **self.session()}
         )
         self.send("end")
+        if aimed and self._raw(self.cfg.get(CONF_PLUG_POWER)) is not None:
+            # Un niveau était voulu et la charge s'est finie d'elle-même : la prise ne sert plus.
+            # Charge complète : elle reste allumée, la voiture peut encore équilibrer ses cellules.
+            self.hass.async_create_task(self.async_stop_charge("ended"))
         self._check_advice()
         self._notify()
         self._schedule_save()
@@ -597,19 +613,10 @@ class ChargeTracker(VehicleMixin, PlanMixin, NotifyMixin):
     async def _async_stop_now(self) -> None:
         planned = self.stop_at
         self._clear_stop()
-        switch = self.cfg.get(CONF_PLUG_SWITCH)
-        state = self.hass.states.get(switch) if switch else None
-        if state is not None and state.state == "on":
-            _LOGGER.info("%s : heure de fin atteinte, coupure de %s", self.display_name, switch)
-            await self.hass.services.async_call("switch", "turn_off", {"entity_id": switch})
-            self.hass.bus.async_fire(
-                EVENT_END_TIME_REACHED,
-                {
-                    "entry_id": self.entry.entry_id,
-                    "name": self.display_name,
-                    "end_time": dt_util.as_local(planned).isoformat() if planned else None,
-                },
-            )
+        _LOGGER.info("%s : heure de fin atteinte, arrêt de la charge", self.display_name)
+        await self.async_stop_charge(
+            "end_time", end_time=dt_util.as_local(planned).isoformat() if planned else None
+        )
         self._notify()
         self._schedule_save()
 

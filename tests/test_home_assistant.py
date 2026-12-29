@@ -585,3 +585,298 @@ async def test_tarifs_charge_apres_le_suivi(hass):
     fake_tariff(hass, [3], calls)
     await later(hass, seconds=65)
     assert calls and hass.states.get(MAIN).attributes["offpeak_source"] == "tariff"
+
+
+# ----------------------------------------------------------------------
+# Arrêt en douceur et puissance (1.7.0)
+# ----------------------------------------------------------------------
+STOP, LIMIT, SAYS = "button.auto_arret", "number.auto_puissance", "binary_sensor.auto_charge"
+SOFT = {**OLD, **CAR, "vehicle_stop": STOP, "vehicle_charging": SAYS}
+POWER = {**OLD, **CAR, "vehicle_limit": LIMIT}
+
+
+async def put_limit(hass, value, **attrs):
+    hass.states.async_set(
+        LIMIT, str(value), {"min": 500, "max": 2000, "step": 500, "unit_of_measurement": "W", **attrs}, force_update=True)
+    await hass.async_block_till_done()
+
+
+async def soft(hass, data=None):
+    """Voiture en charge, avec un bouton d'arrêt."""
+    hass.states.async_set(STOP, "unknown")
+    hass.states.async_set(SAYS, "on")
+    tracker = await setup(hass, data or SOFT)
+    await begin(hass, tracker)
+    return tracker, async_mock_service(hass, "button", "press"), async_mock_service(hass, "switch", "turn_off")
+
+
+def main(hass):
+    return hass.states.get(MAIN).attributes
+
+
+async def test_arret_en_douceur_au_niveau(hass):
+    """La voiture s'arrête d'abord ; la prise n'est coupée qu'une fois la fin confirmée."""
+    tracker, press, off = await soft(hass)
+    reached = async_capture_events(hass, "ev_charge_tracker_target_reached")
+    await call(hass, "set_target_soc", target_soc=80)
+    await put(hass, SOC, 80.2, "%")
+    assert len(press) == 1 and press[0].data["entity_id"] == STOP
+    assert not off and main(hass)["stopping"] == "target"
+    await put(hass, P, 15, "W")
+    await later(hass, seconds=6)
+    assert not off  # la voiture se dit encore en charge
+    await put(hass, SAYS, "off")
+    await put(hass, P, 1900, "W")  # reprise avant la fin du délai : on attend encore
+    await put(hass, P, "unavailable")
+    await later(hass, seconds=6)
+    assert not off  # une prise muette ne prouve rien
+    await put(hass, P, 15, "W")
+    await later(hass, seconds=6)
+    assert len(off) == 1 and len(press) == 1
+    assert reached[0].data["target"] == 80 and reached[0].data["car_stopped"] is True
+    assert main(hass)["stopping"] is None and main(hass)["last_stop"]["result"] == "car"
+
+
+async def test_voiture_qui_n_obeit_pas(hass, caplog):
+    tracker, press, off = await soft(hass)
+    await call(hass, "stop_charge")
+    await later(hass, seconds=20)
+    assert press and not off
+    await later(hass, seconds=31)
+    assert len(off) == 1 and tracker.last_stop["result"] == "timeout"
+    assert "n'a pas confirmé" in caplog.text
+
+
+async def test_second_appui_coupe_tout_de_suite(hass):
+    tracker, press, off = await soft(hass)
+    await call(hass, "stop_charge")
+    with pytest.raises(ServiceValidationError):
+        await call(hass, "start_charge")
+    assert not off
+    await call(hass, "stop_charge")
+    assert len(off) == 1 and len(press) == 1 and tracker.last_stop["result"] == "forced"
+
+
+async def test_arret_sans_reponse_du_bouton(hass):
+    """Sans bouton, boîtier endormi ou bouton en erreur : la prise est coupée comme avant."""
+    tracker, press, off = await soft(hass)
+    hass.states.async_set(STOP, "unavailable")
+    await call(hass, "stop_charge")
+    assert len(off) == 1 and not press and tracker.last_stop["result"] == "direct"
+    hass.states.async_set(STOP, "unknown")
+
+    async def refuse(_call):
+        raise HomeAssistantError("refus")
+
+    hass.services.async_register("button", "press", refuse)
+    await call(hass, "stop_charge")
+    assert len(off) == 2 and tracker.last_stop["result"] == "refused"
+
+
+async def test_prise_qui_ne_se_coupe_pas(hass):
+    """La coupure est réessayée jusqu'à ce que la prise obéisse."""
+    tracker, _press, _off = await soft(hass)
+    tries = []
+
+    async def refuse(call_):
+        tries.append(call_)
+        if len(tries) == 1:
+            raise HomeAssistantError("refus")
+
+    hass.services.async_register("switch", "turn_off", refuse)
+    await call(hass, "stop_charge")
+    await later(hass, seconds=31)
+    assert len(tries) == 1 and tracker.stopping
+    await later(hass, seconds=62)
+    assert len(tries) == 2 and tracker.stopping is None
+
+
+async def test_coupee_a_la_main_pendant_l_attente(hass):
+    tracker, _press, off = await soft(hass)
+    await call(hass, "stop_charge")
+    await put(hass, SW, "off")
+    assert tracker.stopping is None and tracker.last_stop["result"] == "manual"
+    await later(hass, seconds=40)
+    assert not off
+
+
+async def test_heure_de_fin_en_douceur(hass):
+    tracker, press, off = await soft(hass)
+    ended = async_capture_events(hass, "ev_charge_tracker_end_time_reached")
+    tracker.set_stop(dt_util.utcnow() + timedelta(seconds=10))
+    await later(hass, seconds=11)
+    assert press and not off and not ended
+    await put(hass, SAYS, "off")
+    await put(hass, P, 0, "W")
+    await later(hass, seconds=17)
+    assert len(off) == 1 and ended[0].data["end_time"] and ended[0].data["car_stopped"] is True
+
+
+async def test_programmation_pendant_une_charge(hass):
+    """La charge en cours s'arrête en douceur, et le départ attend que la prise soit coupée."""
+    tracker, press, off = await soft(hass)
+    on = async_mock_service(hass, "switch", "turn_on")
+    await call(hass, "start_charge", target_soc=80, start_time=in_two_hours().isoformat())
+    await hass.async_block_till_done()
+    assert press and not off and tracker.plan
+    await tracker._async_run_plan()  # l'heure arrive avant la fin de l'arrêt
+    assert tracker.plan and not on
+    await put(hass, SAYS, "off")
+    await put(hass, P, 0, "W")
+    await later(hass, seconds=6)
+    assert len(off) == 1
+
+
+async def test_arret_repris_apres_redemarrage(hass):
+    tracker, _press, off = await soft(hass)
+    await call(hass, "stop_charge")
+    entry = tracker.entry
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    tracker = entry.runtime_data
+    assert tracker.stopping["reason"] == "user" and not off
+    await later(hass, seconds=31)
+    assert len(off) == 1
+    # Un arrêt oublié depuis longtemps ne coupe pas la charge suivante
+    tracker.stopping = {"reason": "user", "since": (dt_util.utcnow() - timedelta(hours=5)).isoformat()}
+    tracker._control_start()
+    assert tracker.stopping is None
+
+
+async def test_fin_naturelle(hass):
+    """Finie d'elle-même : coupée si un niveau était voulu, laissée allumée après une charge complète."""
+    tracker = await setup(hass, {**OLD, **CAR})
+    off = async_mock_service(hass, "switch", "turn_off")
+    for target, cut in ((80, 1), (100, 0)):
+        off.clear()
+        await begin(hass, tracker)
+        await call(hass, "set_target_soc", target_soc=target)
+        await put(hass, P, 5, "W")
+        tracker._cancel_pending()
+        tracker._confirm_off(dt_util.utcnow())
+        await hass.async_block_till_done()
+        assert len(off) == cut, target
+
+
+async def test_choix_de_la_puissance():
+    from custom_components.ev_charge_tracker import control
+
+    limits = [0, 2000, 500]
+    assert control.settings(limits) == [500, 1000, 1500, 2000]
+    assert len(control.settings([1, 7400, 1])) <= 102
+    learned = {"1000": 1100.0}
+    assert control.plug_watts(1000, learned) == 1100 and control.plug_watts(2000, learned) == 2200
+    assert control.choose(1650, limits, learned) == 1500
+    assert control.choose(1600, limits, learned) == 1000
+    assert control.choose(300, limits, learned) is None
+    assert control.choose(9000, limits, {}) == 2000
+
+
+async def test_puissance_a_la_prise(hass):
+    """Réglée au départ, apprise pendant la charge, remise comme avant à la fin."""
+    await put_limit(hass, 2000)
+    tracker = await setup(hass, POWER)
+    assert main(hass)["charge_powers"] == [500, 1000, 1500, 2000]
+    on = async_mock_service(hass, "switch", "turn_on")
+    sets = async_mock_service(hass, "number", "set_value")
+    with pytest.raises(ServiceValidationError):
+        await call(hass, "start_charge", power=300)
+    assert not on
+    await call(hass, "start_charge", target_soc=80, power=1200)
+    assert on and not sets  # rien avant que la prise soit allumée
+    await begin(hass, tracker)
+    assert sets[-1].data == {"entity_id": LIMIT, "value": 1000} and main(hass)["power_limit"] == 1200
+    await put_limit(hass, 1000)
+    # Une fois stable, la prise mesure 1 100 W pour un réglage de 1 000 W
+    tracker._limit_at = dt_util.utcnow() - timedelta(seconds=60)
+    await put(hass, P, 1100, "W")
+    assert tracker.limit_map == {"1000": 1100} and main(hass)["power_followed"] is True
+    assert main(hass)["charge_powers"] == [550, 1100, 1650, 2200]
+    # La voiture ne suit pas : signalé, et rien n'est appris de faux
+    tracker._limit_learned = None
+    await put(hass, P, 2050, "W")
+    assert main(hass)["power_followed"] is False and tracker.limit_map == {"1000": 1100}
+    await finish(hass, tracker)
+    assert sets[-1].data["value"] == 2000 and tracker.power_wish is None
+    await put_limit(hass, 2000)
+    assert tracker.limit_before is None
+
+
+async def test_puissance_en_cours_de_charge(hass):
+    """En kW, boîtier endormi au début, puis limite retirée."""
+    await put_limit(hass, "unavailable", min=0.5, max=2, step=0.5, unit_of_measurement="kW")
+    tracker = await setup(hass, POWER)
+    await begin(hass, tracker)
+    sets = async_mock_service(hass, "number", "set_value")
+    await call(hass, "set_charge_power", power=1600)
+    assert not sets and tracker.power_wish == 1600
+    await put_limit(hass, 2, min=0.5, max=2, step=0.5, unit_of_measurement="kW")
+    assert sets[-1].data["value"] == 1.5
+    await put_limit(hass, 1.5, min=0.5, max=2, step=0.5, unit_of_measurement="kW")
+    tracker._limit_tried = None
+    await call(hass, "set_charge_power")
+    assert sets[-1].data["value"] == 2 and tracker.power_wish is None
+
+
+async def test_puissance_refusee_sans_reglage(hass):
+    tracker = await setup(hass, {**OLD, **CAR})
+    assert main(hass)["charge_powers"] == [] and main(hass)["car_stop"] is False
+    with pytest.raises(ServiceValidationError):
+        await call(hass, "set_charge_power", power=1000)
+    await call(hass, "set_charge_power")
+    assert tracker.power_wish is None
+
+
+async def test_puissance_programmee(hass):
+    """La durée estimée suit la puissance choisie ; elle est appliquée au départ."""
+    await put_limit(hass, 2000)
+    tracker = await setup(hass, POWER)
+    tracker.charge_power = 2000
+    on = async_mock_service(hass, "switch", "turn_on")
+    await call(hass, "start_charge", target_soc=80, power=1000, start_time=in_two_hours().isoformat())
+    plan = hass.states.get(PLAN).attributes
+    assert plan["power_w"] == 1000 and plan["duration_min"] == round(plan["energy_kwh"] * 60)
+    assert main(hass)["scheduled_start"]["power"] == 1000 and tracker.power_wish is None
+    await later(hass, hours=2, seconds=5)
+    assert on and tracker.power_wish == 1000
+
+
+async def test_nettoyage_puissance(hass, hass_storage):
+    """Réglage retiré : l'écart appris est oublié. Intégration supprimée : la voiture retrouve son réglage."""
+    await put_limit(hass, 1000)
+    tracker = await setup(hass, POWER)
+    entry = tracker.entry
+    tracker.limit_map, tracker.limit_before = {"1000": 1100}, 2000
+    tracker.power_wish, tracker.limit_setting = 1200, 1000
+    await put(hass, SW, "on")
+    sets = async_mock_service(hass, "number", "set_value")
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.limit_map == {"1000": 1100}
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert sets[-1].data["value"] == 2000
+    assert f"ev_charge_tracker.{entry.entry_id}" not in hass_storage
+
+
+async def test_reglage_de_puissance_retire(hass):
+    await put_limit(hass, 2000)
+    tracker = await setup(hass, POWER)
+    entry = tracker.entry
+    tracker.limit_map = {"1000": 1100}
+    hass.config_entries.async_update_entry(entry, data={**OLD, **CAR})
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.limit_map == {} and main(hass)["charge_powers"] == []
+
+
+async def test_mise_a_jour_depuis_1_6(hass):
+    """Mémoire de la 1.6, sans les nouveaux réglages : la prise est coupée comme avant."""
+    tracker = await setup(hass, {**OLD, **CAR})
+    saved = tracker._data()
+    saved.pop("control")
+    tracker._load(saved)
+    off = async_mock_service(hass, "switch", "turn_off")
+    await begin(hass, tracker)
+    await call(hass, "stop_charge")
+    assert len(off) == 1 and tracker.stopping is None

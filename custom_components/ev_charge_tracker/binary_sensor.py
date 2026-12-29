@@ -59,6 +59,14 @@ class EvChargingBinarySensor(EvChargeEntity, BinarySensorEntity):
             "scheduled_start": self.tracker.scheduled_start,
             "next_offpeak": offpeak.isoformat() if (offpeak := self.tracker.next_offpeak) else None,
             "offpeak_source": self.tracker.offpeak_source,
+            # Arrêt en douceur : raison de l'arrêt en cours, et comment s'est passé le dernier
+            "car_stop": self.tracker.has_car_stop,
+            "stopping": (self.tracker.stopping or {}).get("reason"),
+            "last_stop": self.tracker.last_stop,
+            # Puissances en watts à la prise ; vide si la voiture ne sait pas la régler
+            "charge_powers": self.tracker.charge_powers,
+            "power_limit": self.tracker.power_wish,
+            "power_followed": self.tracker.power_followed,
         }
 
 

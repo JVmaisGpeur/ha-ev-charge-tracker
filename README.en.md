@@ -243,10 +243,33 @@ data:
   end_time: "06:30"          # optional
   start_time: "23:00"        # optional: see “Start time”
   require_plugged: true      # optional: refuses if being plugged in is not confirmed
+  power: 1000                # optional: limit in W at the plug, if the car can set it
 ```
 
 Other actions: `set_target_soc`, `cancel_target_soc`, `set_plugged` (answer to “is the car plugged in?”), `cancel_scheduled_start`.
 These entities and actions form a stable contract for an energy manager or your automations.
+
+### Soft stop and charging power
+
+Two optional settings, for cars that accept commands:
+
+- **Car's stop charging button** (`button`): the car stops charging, then the plug is turned off once the end is confirmed (plug below the threshold and car no longer reporting a charge, for 5 seconds). If the car does not obey, the plug is turned off after **30 seconds**. A second press on the card turns it off right away. The plug's own switch in Home Assistant remains an immediate cut.
+- **Car's power limit** (`number`, in W or kW): the card then offers a **charging power**, in watts **at the plug**. A car's setting is not always the power drawn (charger losses): the gap is learned for each value while charging. The choice applies to one charge; afterwards the car's setting is restored.
+
+If a level was wanted and charging ends by itself, the plug is turned off. After a full charge it stays on: the car may still be balancing its cells.
+
+```yaml
+action: ev_charge_tracker.set_charge_power
+data:
+  entity_id: binary_sensor.zoe_en_charge
+  power: 1000                # W at the plug; without this field the limit is removed
+```
+
+```yaml
+action: ev_charge_tracker.stop_charge
+data:
+  entity_id: binary_sensor.zoe_en_charge
+```
 
 ## 📣 Notifications
 
@@ -259,9 +282,9 @@ An update from 1.3 enables nothing until you save this choice.
 |---|---|
 | `ev_charge_tracker_session_started` | `name`, `start`, `power`, `sources` (W per source) |
 | `ev_charge_tracker_session_ended` | `name`, `start`, `end`, `duration` (min), `energy`, `reseau`, `solaire`, `batterie` (kWh), `cout`, `economie`, `soc_start`, `soc_end`, `efficiency` (%), `battery_energy` (kWh), `charge_type` (`full`, `partial` or empty) |
-| `ev_charge_tracker_target_reached` | `name`, `target`, `level`, `estimated` — the plug was just turned off at the wanted level |
+| `ev_charge_tracker_target_reached` | `name`, `target`, `level`, `estimated`, `car_stopped` (true if the car stopped first) — the plug was just turned off at the wanted level |
 | `ev_charge_tracker_not_charging` | `name` — plug on, but nothing charges after 3 minutes |
-| `ev_charge_tracker_end_time_reached` | `name`, `end_time` — the plug was just turned off at the scheduled time |
+| `ev_charge_tracker_end_time_reached` | `name`, `end_time`, `car_stopped` — the plug was just turned off at the scheduled time |
 | `ev_charge_tracker_scheduled_start` | `name`, `start`, `started` (true / false), `reason` (`not_plugged`, `target_reached`, `switch_error`, `end_passed`, `too_late`; empty if started) — start time of a scheduled charge |
 
 Example: end-of-charge notification.

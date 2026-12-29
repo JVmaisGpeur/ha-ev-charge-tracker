@@ -87,6 +87,15 @@ start_charge:
       example: "23:00"
       selector:
         time:
+    power:
+      required: false
+      example: 1000
+      selector:
+        number:
+          min: 1
+          max: 50000
+          unit_of_measurement: "W"
+          mode: box
     require_plugged:
       required: false
       selector:
@@ -100,3 +109,30 @@ cancel_scheduled_start:
           filter:
             integration: ev_charge_tracker
             domain: binary_sensor
+stop_charge:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          filter:
+            integration: ev_charge_tracker
+            domain: binary_sensor
+set_charge_power:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          filter:
+            integration: ev_charge_tracker
+            domain: binary_sensor
+    power:
+      required: false
+      example: 1000
+      selector:
+        number:
+          min: 1
+          max: 50000
+          unit_of_measurement: "W"
+          mode: box

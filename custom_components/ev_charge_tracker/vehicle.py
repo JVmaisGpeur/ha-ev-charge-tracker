@@ -24,10 +24,10 @@ from .const import (
     CONF_MAX_DAYS,
     CONF_MAX_GAP,
     CONF_MAX_PARTIAL,
-    CONF_PLUG_SWITCH,
     CONF_THRESHOLD,
     CONF_VEHICLE_CHARGING,
     CONF_VEHICLE_INVERT,
+    CONF_VEHICLE_LIMIT,
     DEFAULT_CAPACITY,
     DEFAULT_FULL_LEVEL,
     DEFAULT_MAX_DAYS,
@@ -36,7 +36,6 @@ from .const import (
     DEFAULT_TARGET,
     DEFAULT_THRESHOLD,
     EVENT_NOT_CHARGING,
-    EVENT_TARGET_REACHED,
     VEHICLE_DETAILS,
     VEHICLE_SENSORS,
 )
@@ -97,7 +96,6 @@ class VehicleMixin:
         self.vs: dict[str, Any] = {}
         self._dc_power: float | None = None
         self.advised = False
-        self._cutting = False
         self._no_power_unsub = None
 
     def _vehicle_data(self) -> dict[str, Any]:
@@ -135,7 +133,9 @@ class VehicleMixin:
     def _vehicle_entities(self) -> list[str]:
         ids = [self.cfg.get(conf) for conf in VEHICLE_SENSORS.values()]
         details = [e for group in VEHICLE_DETAILS for e in self._detail_ids(group)]
-        return [e for e in (*ids, self.cfg.get(CONF_VEHICLE_CHARGING), *details) if e]
+        return [
+            e for e in (*ids, self.cfg.get(CONF_VEHICLE_CHARGING), self.cfg.get(CONF_VEHICLE_LIMIT), *details) if e
+        ]
 
     def _detail_ids(self, group: str) -> list[str]:
         return list(self.cfg.get(VEHICLE_DETAILS[group]) or [])
@@ -316,37 +316,16 @@ class VehicleMixin:
 
     @callback
     def _check_target(self) -> None:
-        """Coupe la prise quand le niveau voulu est atteint ; réessaie tant qu'elle est allumée."""
+        """Arrête la charge quand le niveau voulu est atteint ; réessaie tant que la prise est allumée."""
         level = self.soc
-        if self.target_soc is None or level is None or level < self.target_soc or self._cutting:
+        if self.target_soc is None or level is None or level < self.target_soc:
             return
-        switch = self.cfg.get(CONF_PLUG_SWITCH)
-        state = self.hass.states.get(switch) if switch else None
-        if state is None or state.state != "on":
+        if self.stopping is not None or self._cutting or self._plug_state() != "on":
             return
-        self._cutting = True
-        self.hass.async_create_task(self._async_cut_target(switch, self.target_soc, level))
-
-    async def _async_cut_target(self, switch: str, target: float, level: float) -> None:
-        estimated = self.soc_estimated
-        try:
-            await self.hass.services.async_call(
-                "switch", "turn_off", {"entity_id": switch}, blocking=True
+        self.hass.async_create_task(
+            self.async_stop_charge(
+                "target", target=self.target_soc, level=level, estimated=self.soc_estimated
             )
-        except Exception as err:  # noqa: BLE001 - nouvel essai au prochain calcul
-            _LOGGER.warning("%s : prise impossible à couper (%s), nouvel essai", self.display_name, err)
-            return
-        finally:
-            self._cutting = False
-        self.hass.bus.async_fire(
-            EVENT_TARGET_REACHED,
-            {
-                "entry_id": self.entry.entry_id,
-                "name": self.display_name,
-                "target": target,
-                "level": level,
-                "estimated": estimated,
-            },
         )
 
     # -- Branchement ----------------------------------------------------
@@ -417,7 +396,8 @@ class VehicleMixin:
             self.learned = battery.learn(self.learned, start, end, wall_kwh)
         self.vs["kind"] = kind
         active = self.vs.get("active", 0.0)
-        if kind and active >= 600 and wall_kwh > 0:
+        # Une charge limitée ne dit rien de la puissance habituelle
+        if kind and active >= 600 and wall_kwh > 0 and not self.vs.get("limited"):
             self.charge_power = round(wall_kwh * 3.6e6 / active)
 
     def vehicle_session(self, wall_kwh: float) -> dict[str, Any]:

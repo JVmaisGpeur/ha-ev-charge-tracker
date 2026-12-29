@@ -247,10 +247,33 @@ data:
   end_time: "06:30"          # facultatif
   start_time: "23:00"        # facultatif : voir « Heure de début »
   require_plugged: true      # facultatif : refuse si le branchement n'est pas confirmé
+  power: 1000                # facultatif : limite en W à la prise, si la voiture sait la régler
 ```
 
 Autres actions : `set_target_soc`, `cancel_target_soc`, `set_plugged` (réponse à « la voiture est-elle branchée ? »), `cancel_scheduled_start`.
 Ces entités et actions forment un contrat stable pour un gestionnaire d'énergie ou vos automatisations.
+
+### Arrêt en douceur et puissance de charge
+
+Deux réglages facultatifs, pour les voitures qui savent recevoir des ordres :
+
+- **Arrêt de la charge par la voiture** (`button`) : la voiture arrête la charge, puis la prise est coupée quand la fin est confirmée (prise sous le seuil et voiture qui ne se dit plus en charge, 5 secondes de suite). Si elle n'obéit pas, la prise est coupée au bout de **30 secondes**. Un second appui sur la carte la coupe tout de suite. L'interrupteur de la prise, dans Home Assistant, reste une coupure immédiate.
+- **Limite de puissance de la voiture** (`number`, en W ou kW) : la carte propose alors une **puissance de charge**, en watts **à la prise**. Le réglage d'une voiture n'est pas toujours la puissance soutirée (pertes du chargeur) : l'écart est appris pour chaque valeur, pendant les charges. Le choix vaut pour une charge ; ensuite, le réglage de la voiture revient comme avant.
+
+Si un niveau était voulu et que la charge se termine d'elle-même, la prise est coupée. Après une charge complète, elle reste allumée : la voiture peut encore équilibrer ses cellules.
+
+```yaml
+action: ev_charge_tracker.set_charge_power
+data:
+  entity_id: binary_sensor.zoe_en_charge
+  power: 1000                # W à la prise ; sans ce champ, la limite est retirée
+```
+
+```yaml
+action: ev_charge_tracker.stop_charge
+data:
+  entity_id: binary_sensor.zoe_en_charge
+```
 
 ## 📣 Notifications
 
@@ -263,9 +286,9 @@ Une mise à jour depuis la 1.3 n'active rien tant que vous n'avez pas enregistr�
 |---|---|
 | `ev_charge_tracker_session_started` | `name`, `start`, `power`, `sources` (W par source) |
 | `ev_charge_tracker_session_ended` | `name`, `start`, `end`, `duration` (min), `energy`, `reseau`, `solaire`, `batterie` (kWh), `cout`, `economie` (€), `soc_start`, `soc_end`, `efficiency` (%), `battery_energy` (kWh), `charge_type` (`full`, `partial` ou vide) |
-| `ev_charge_tracker_target_reached` | `name`, `target`, `level`, `estimated` — la prise vient d'être coupée au niveau voulu |
+| `ev_charge_tracker_target_reached` | `name`, `target`, `level`, `estimated`, `car_stopped` (vrai si la voiture s'est arrêtée d'abord) — la prise vient d'être coupée au niveau voulu |
 | `ev_charge_tracker_not_charging` | `name` — prise allumée, mais rien ne charge après 3 minutes |
-| `ev_charge_tracker_end_time_reached` | `name`, `end_time` — la prise vient d'être coupée à l'heure programmée |
+| `ev_charge_tracker_end_time_reached` | `name`, `end_time`, `car_stopped` — la prise vient d'être coupée à l'heure programmée |
 | `ev_charge_tracker_scheduled_start` | `name`, `start`, `started` (vrai / faux), `reason` (`not_plugged`, `target_reached`, `switch_error`, `end_passed`, `too_late` ; vide si démarrée) — heure de début d'une charge programmée |
 
 Exemple : notification de fin de charge.
