@@ -15,15 +15,17 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.const import PERCENTAGE, UnitOfEnergy, UnitOfPower, UnitOfTime
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from . import EvChargeConfigEntry
-from .const import VEHICLE_DETAILS, VEHICLE_SENSORS
+from .const import CONF_VEHICLE_AUX_CHARGING, DOMAIN, VEHICLE_DETAILS, VEHICLE_SENSORS
 from .entity import EvChargeEntity
 from .tracker import ChargeTracker
 
 EURO = "€"
+CAPACITY_KEY = "capacite_mesuree"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -200,6 +202,12 @@ async def async_setup_entry(
     if tracker.has_soc:
         entities += [EvChargeSensor(tracker, d) for d in VEHICLE]
         entities.append(EvBatterySensor(tracker))
+    if tracker.has_capacity:
+        entities.append(EvCapacitySensor(tracker))
+    else:  # capteurs retirés des réglages : l'entité ne sert plus
+        registry = er.async_get(hass)
+        if old := registry.async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_{CAPACITY_KEY}"):
+            registry.async_remove(old)
     async_add_entities(entities)
 
 
@@ -276,4 +284,25 @@ class EvBatterySensor(EvChargeEntity, SensorEntity):
             "readings": {key: tracker.reading(key) for key in VEHICLE_SENSORS},
             "entities": {key: tracker.cfg.get(conf) for key, conf in VEHICLE_SENSORS.items()},
             **{group: tracker.detail(group) for group in VEHICLE_DETAILS},
+            "aux_charging": bool(tracker.cfg.get(CONF_VEHICLE_AUX_CHARGING)),
         }
+
+
+class EvCapacitySensor(EvChargeEntity, SensorEntity):
+    """Capacité mesurée pendant les charges complètes, vide tant qu'aucune n'a convenu."""
+
+    _attr_device_class = SensorDeviceClass.ENERGY_STORAGE
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+    _attr_suggested_display_precision = 1
+
+    def __init__(self, tracker: ChargeTracker) -> None:
+        super().__init__(tracker, "sensor", CAPACITY_KEY)
+
+    @property
+    def native_value(self) -> float | None:
+        return self.tracker.meter.value
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return self.tracker.capacity_details

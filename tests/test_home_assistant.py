@@ -985,3 +985,81 @@ async def test_mise_a_jour_depuis_1_7(hass):
         assert r["type"] is FlowResultType.CREATE_ENTRY, r
         await hass.async_block_till_done()
         assert main(hass)["away_level_entity"] == wanted
+
+
+CAPA = "sensor.exemple_capacite_mesuree"
+
+
+async def full_charge(hass, tracker, freezer, until=100):
+    """2 kW dans la batterie, par pas d'une minute ; batterie d'exemple de 8,8 kWh."""
+    await put(hass, VOLT, 50, "V")
+    await begin(hass, tracker)
+    await put(hass, AMP, 40, "A")
+    level = float(hass.states.get(SOC).state)
+    while level < until:
+        freezer.tick(60)
+        level = min(level + 2000 / 60 / 8800 * 100, until)
+        await put(hass, SOC, round(level, 3), "%")
+    await put(hass, AMP, 0, "A")
+    await finish(hass, tracker)
+
+
+async def test_capacite_mesuree(hass, freezer):
+    tracker = await setup(hass, {**OLD, **CAR})
+    assert hass.states.get(CAPA).state == "unknown"
+    await put(hass, SOC, 30, "%")
+    await full_charge(hass, tracker, freezer)
+    state = hass.states.get(CAPA)
+    assert float(state.state) == pytest.approx(8.8, rel=0.01)
+    assert state.attributes["measures"] == 1 and state.attributes["first_estimate"]
+    assert state.attributes["percent_of_new"] == pytest.approx(100, abs=1)
+    assert state.attributes["device_class"] == "energy_storage"
+
+
+async def test_capacite_en_deux_fois_avec_redemarrage(hass, freezer):
+    tracker = await setup(hass, {**OLD, **CAR})
+    entry = tracker.entry
+    await put(hass, SOC, 30, "%")
+    await full_charge(hass, tracker, freezer, 60)
+    assert hass.states.get(CAPA).attributes["running_from"] == 30
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    freezer.tick(3600)
+    await full_charge(hass, entry.runtime_data, freezer)
+    assert float(hass.states.get(CAPA).state) == pytest.approx(8.8, rel=0.02)
+
+
+async def test_capacite_nettoyee(hass, freezer, hass_storage):
+    """Capteur de courant retiré : le capteur et ses mesures partent. Intégration supprimée : tout part."""
+    tracker = await setup(hass, {**OLD, **CAR})
+    entry = tracker.entry
+    await put(hass, SOC, 30, "%")
+    await full_charge(hass, tracker, freezer)
+    data = {k: v for k, v in entry.data.items() if k != "vehicle_current"}
+    hass.config_entries.async_update_entry(entry, data=data)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(CAPA) is None and er.async_get(hass).async_get(CAPA) is None
+    assert not entry.runtime_data._data()["vehicle"]["capacity"]["list"]
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert f"ev_charge_tracker.{entry.entry_id}" not in hass_storage
+
+
+async def test_mise_a_jour_depuis_1_9(hass):
+    """Mémoire de la 1.9 : rien n'est perdu, et la 12 V garde son nom tant que la case n'est pas cochée."""
+    tracker = await setup(hass, {**OLD, **CAR, "vehicle_aux_battery": ["sensor.auto_12v"]})
+    entry = tracker.entry
+    await put(hass, "sensor.auto_12v", 14.4, "V")
+    tracker.full_total = 4
+    saved = tracker._data()
+    saved["vehicle"].pop("capacity")
+    tracker._load(saved)
+    assert tracker.full_total == 4 and tracker.meter.value is None
+    level = "sensor.exemple_niveau_batterie"
+    assert hass.states.get(level).attributes["aux_charging"] is False
+    hass.config_entries.async_update_entry(entry, data={**entry.data, "vehicle_aux_charging": True})
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    attrs = hass.states.get(level).attributes
+    assert attrs["aux_charging"] is True and attrs["aux_battery"][0]["v"] == 14.4

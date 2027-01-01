@@ -459,6 +459,8 @@ class ChargeTracker(VehicleMixin, ControlMixin, PlanMixin, NotifyMixin):
     def _integrate(self, now: datetime) -> None:
         """Méthode « left » : on cumule la puissance précédente sur l'intervalle écoulé."""
         last, self._last_calc = self._last_calc, now
+        # Avant tout le reste : la mesure de capacité compte aussi les trous
+        self.meter.step(now, self.plug_power > self._threshold, self._dc_power)
         if last is None:
             return
         dt_s = (now - last).total_seconds()

@@ -1,0 +1,56 @@
+<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Faux Home Assistant, valeurs inventées. La page entière défile, comme un tableau de bord. -->
+<style>:root{--divider-color:#ddd;--card-background-color:#fff;--secondary-background-color:#f3f4f5;--primary-text-color:#222;--secondary-text-color:#666}body{margin:0;font-family:sans-serif}</style>
+<div id="vue"></div>
+<script>
+const errs = [], appels = [], S = {};
+addEventListener("error", (e) => errs.push(e.message));
+customElements.define("ha-card", class extends HTMLElement {
+  constructor() { super(); this.attachShadow({ mode: "open" }).innerHTML = "<style>:host{display:block}</style><slot></slot>"; }
+});
+// Comme en vrai, chaque icône dessine un <svg>
+customElements.define("ha-icon", class extends HTMLElement {
+  constructor() { super(); this.attachShadow({ mode: "open" }).innerHTML = '<style>:host{display:inline-flex}svg{width:20px;height:20px}</style><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle></svg>'; }
+});
+const P = "sensor.exemple_", MAIN = "binary_sensor.exemple_en_charge", NIVEAU = `${P}niveau_batterie`, CAPA = `${P}capacite_mesuree`;
+const pose1 = (id, state, attributes) => { S[id] = { entity_id: id, state: String(state), attributes: attributes || (S[id] && S[id].attributes) || {} }; };
+const t = "2026-01-10T20:15:00+00:00";
+pose1(MAIN, "on", { entity_prefix: "exemple", display_name: "Exemple", plug_power_entity: "sensor.prise", plug_switch_entity: "switch.prise", plugged: true, has_soc: true, default_target: 80, charge_powers: [] });
+pose1("sensor.prise", 2000); pose1("switch.prise", "on");
+for (const [k, v] of Object.entries({ session_debut: t, session_fin: "unknown", session_duree: 42, session_energie: 1.4, session_reseau: 0.4, session_solaire: 1, session_batterie: 0,
+  session_cout: 0.1, session_economie: 0.2, p_reseau: 400, p_solaire: 1600, p_batterie: 0, charges_partielles: 3, derniere_charge_complete: t, duree_restante: 60,
+  session_niveau_debut: 30, session_niveau_fin: 44, rendement_chargeur: 88 })) pose1(P + k, v);
+const cellules = (v) => Array.from({ length: 14 }, (_, i) => ({ entity: `sensor.c${i}`, v: v + (i === 3 ? 0.03 : 0), t }));
+pose1(NIVEAU, 44, { measured_at: t, estimated: false, entities: {}, readings: { soc: 44, soh: 100, voltage: 54, current: 32, power: 1750, temp_min: 15, temp_max: 17, range: 40, odometer: 1000 },
+  cells: cellules(3.8), module_temps: [15, 16, 17].map((v, i) => ({ entity: `sensor.m${i}`, v, t })), aux_battery: [{ entity: "sensor.aux", v: 14.4, t }], aux_charging: true });
+pose1(CAPA, 9.6, { measures: 1, first_estimate: true, measured_at: t, percent_of_new: 96, running_from: null, not_kept: null, not_kept_value: null });
+const hass = () => ({ language: "fr", locale: { language: "fr" }, config: { currency: "EUR" }, states: { ...S }, entities: {}, services: {},
+  callWS: async () => ({ change: 2 }), callService: async (...a) => { appels.push(a); } });
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+const image = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+let carte;
+const q = (s) => carte.shadowRoot.querySelector(s);
+const texte = (s) => (q(s) ? q(s).textContent.replace(/\s+/g, " ").trim() : null);
+async function pose() {
+  await customElements.whenDefined("ev-charge-card");
+  carte = document.createElement("ev-charge-card");
+  carte.setConfig({ entity: MAIN });
+  carte.hass = hass();
+  document.getElementById("vue").append(carte);
+  const suite = document.createElement("div"); suite.style.height = "900px"; document.getElementById("vue").append(suite);
+  await pause(400);
+}
+/* Fait arriver des mesures comme pendant une charge et relève la position après chacune */
+function mesure(i) {
+  pose1("sensor.prise", 1900 + i); pose1(`${P}p_solaire`, 1500 + i); pose1(`${P}session_energie`, 1.4 + i / 100); pose1(`${P}session_solaire`, 1 + i / 100);
+  const a = S[NIVEAU].attributes;
+  pose1(NIVEAU, 44 + i / 10, { ...a, readings: { ...a.readings, power: 1700 + i, current: 31 + (i % 3) / 10 }, cells: cellules(3.8 + i / 1000) });
+  carte.hass = hass();
+}
+async function lecture(depart, zone = document.scrollingElement, fois = 30) {
+  zone.scrollTop = depart; await image();
+  const debut = zone.scrollTop, vus = [];
+  for (let i = 1; i <= fois; i++) { mesure(i); await image(); vus.push(zone.scrollTop); }
+  return { debut, sauts: vus.filter((v) => Math.abs(v - debut) > 1).length, errs };
+}
+</script></html>

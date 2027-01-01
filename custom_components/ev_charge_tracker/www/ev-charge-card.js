@@ -10,7 +10,7 @@
  */
 const DOMAIN = "ev_charge_tracker";
 const SEE = "chef_orchestre_energie"; // facultatif : gestionnaire d'énergie de la maison
-const CARD_VERSION = "1.9.0";
+const CARD_VERSION = "1.10.0";
 
 const SOURCES = [
   { key: "solaire", label: "src_solaire", icon: "mdi:solar-power-variant", color: "#f5b301" },
@@ -18,7 +18,7 @@ const SOURCES = [
   { key: "reseau", label: "src_reseau", icon: "mdi:transmission-tower", color: "#3f6fd8" },
 ];
 
-const HELP_KEYS = ["plugged", "target", "begin", "end", "power", "scheduled", "battery", "care", "session", "history", "away"];
+const HELP_KEYS = ["plugged", "target", "begin", "end", "power", "scheduled", "battery", "capacity", "care", "session", "history", "away"];
 
 const READINGS = [
   { key: "soh", icon: "mdi:battery-heart-variant", unit: "%", digits: 0 },
@@ -81,13 +81,21 @@ const I18N = {
     card_desc: "Session en cours ou dernière charge, répartition solaire / batteries / réseau, coût et historique.",
     card_name: "Suivi de recharge VE",
     f_battery: "Afficher la batterie du véhicule", info: "Explication",
-    details: "Détails batterie", close: "Fermer", cells: "Tension des cellules", cell_low: "Plus basse", cell_high: "Plus haute",
+    details: "Détails batterie", back: "Carte de la voiture", cells: "Tension des cellules", cell_low: "Plus basse", cell_high: "Plus haute",
     cell_diff: "Écart", module_temps: "Température des modules", module: "Module",
     battery: "🚗 Batterie du véhicule", soc: "Niveau", estimated: "estimé", measured: "Relevé {t}", no_reading: "Aucun relevé reçu pour l'instant.",
-    r_soh: "Santé (SOH)", r_voltage: "Tension", r_current: "Courant", r_power: "Puissance", r_temp: "Température",
+    r_soh: "Santé annoncée par la voiture", r_voltage: "Tension", r_current: "Courant", r_power: "Puissance", r_temp: "Température",
     r_temp_charger: "Chargeur", r_cell_gap: "Écart modules", r_range: "Autonomie", r_odometer: "Compteur",
     cold: "Batterie froide : recharger sous 0 °C l'use davantage, mieux vaut attendre qu'elle se réchauffe.",
-    aux: "Batterie 12 V",
+    aux: "Batterie 12 V", aux_charging: "Recharge de la 12 V",
+    cap: "Capacité mesurée", cap_new: "environ {v} % du neuf",
+    cap_none: "Pas encore mesurée : il faut une charge partant de 40 % ou moins et allant jusqu'à 100 %.",
+    cap_first: "Première estimation ({n} sur 3), le {t}", cap_many: "{n} mesures, la dernière le {t}",
+    cap_running: "Mesure en cours depuis {v} % : chargez jusqu'à 100 % dans les 24 heures, sans rouler entre-temps.",
+    cap_start: "Dernière charge non retenue : elle est partie de {v} %, il faut 40 % ou moins.",
+    cap_unfinished: "Mesure abandonnée : la voiture a roulé, ou la charge n'est pas allée à 100 % dans les 24 heures.",
+    cap_coverage: "Dernière charge non retenue : il manquait des mesures de la voiture.",
+    cap_range: "Dernière charge non retenue : {v} kWh, résultat impossible. Vérifiez le capteur de puissance et la capacité dans les réglages.",
     care: "Charges partielles", care_since: "depuis la dernière charge complète", last_full: "Dernière charge à 100 %", never: "pas encore observée",
     advise: "Une charge à 100 % est conseillée", reason_count: "{n} charges partielles d'affilée", reason_days: "longtemps sans charge complète",
     reason_gap: "écart élevé entre modules", do_full: "Charger à 100 %",
@@ -121,6 +129,7 @@ const I18N = {
       power: "Puissance soutirée à la prise. Une puissance plus basse suit mieux le soleil ou évite de dépasser votre abonnement, mais la charge dure plus longtemps. Les valeurs se précisent au fil des charges, en comparant le réglage de la voiture à la mesure de la prise. Avec SEE, s'il est installé et connaît la voiture, la puissance peut suivre le soleil ; il n'y a alors pas d'heure de fin. Le choix vaut pour cette charge seulement.",
       away: "Niveau gardé par la voiture ou par son boîtier, utilisé quand elle charge ailleurs, sans Home Assistant. Il n'agit que si l'arrêt automatique de la voiture est actif. Quand elle est loin, il ne peut pas être changé d'ici.",
       battery: "Dernières valeurs envoyées par la voiture. Quand elle dort, elles restent affichées avec l'heure du relevé. Un courant positif charge la batterie. Touchez une valeur pour voir son historique.",
+      capacity: "Énergie entrée dans la batterie, divisée par le niveau gagné, pendant une charge partie de 40 % ou moins et allée jusqu'à 100 %, même en plusieurs fois. C'est une estimation indépendante de la santé annoncée par la voiture. Elle est plutôt flatteuse, car il entre un peu plus d'énergie qu'il n'en ressort, et le froid la fait varier : regardez surtout son évolution. La valeur affichée est celle du milieu des 5 dernières mesures.",
       care: "Une charge compte comme partielle si la batterie a gagné au moins 2 % sans être pleine. Une charge à 100 % de temps en temps aide la voiture à recaler son niveau et peut lui permettre d'équilibrer ses modules. Les seuils sont indicatifs, pas une consigne du constructeur : changez-les dans les réglages avancés. Finissez-la de préférence juste avant de partir.",
       session: "Charge en cours ou dernière charge : énergie mesurée à la prise et son origine. Le rendement du chargeur compare l'énergie entrée dans la batterie à celle de la prise ; il n'apparaît que si la voiture a répondu pendant presque toute la charge.",
       history: "Énergie, coût et économie de toutes les charges de la période. L'énergie solaire et celle des batteries de la maison comptent comme économisées.",
@@ -151,13 +160,21 @@ const I18N = {
     card_desc: "Current or last charging session, solar / battery / grid split, cost and history.",
     card_name: "EV charge tracker",
     f_battery: "Show the vehicle battery", info: "Explanation",
-    details: "Battery details", close: "Close", cells: "Cell voltages", cell_low: "Lowest", cell_high: "Highest",
+    details: "Battery details", back: "Car card", cells: "Cell voltages", cell_low: "Lowest", cell_high: "Highest",
     cell_diff: "Gap", module_temps: "Module temperatures", module: "Module",
     battery: "🚗 Vehicle battery", soc: "Level", estimated: "estimated", measured: "Read {t}", no_reading: "No reading received yet.",
-    r_soh: "Health (SOH)", r_voltage: "Voltage", r_current: "Current", r_power: "Power", r_temp: "Temperature",
+    r_soh: "Health reported by the car", r_voltage: "Voltage", r_current: "Current", r_power: "Power", r_temp: "Temperature",
     r_temp_charger: "Charger", r_cell_gap: "Module gap", r_range: "Range", r_odometer: "Odometer",
     cold: "Cold battery: charging below 0 °C wears it more, better wait until it warms up.",
-    aux: "12 V battery",
+    aux: "12 V battery", aux_charging: "12 V recharge",
+    cap: "Measured capacity", cap_new: "about {v}% of new",
+    cap_none: "Not measured yet: it takes a charge from 40% or less up to 100%.",
+    cap_first: "First estimate ({n} of 3), on {t}", cap_many: "{n} measurements, latest on {t}",
+    cap_running: "Measurement running since {v}%: charge to 100% within 24 hours, without driving in between.",
+    cap_start: "Last charge not kept: it started at {v}%, 40% or less is needed.",
+    cap_unfinished: "Measurement dropped: the car was driven, or charging did not reach 100% within 24 hours.",
+    cap_coverage: "Last charge not kept: some readings from the car were missing.",
+    cap_range: "Last charge not kept: {v} kWh, impossible result. Check the power sensor and the capacity in the settings.",
     care: "Partial charges", care_since: "since the last full charge", last_full: "Last 100% charge", never: "not seen yet",
     advise: "A 100% charge is advised", reason_count: "{n} partial charges in a row", reason_days: "a long time without a full charge",
     reason_gap: "high gap between modules", do_full: "Charge to 100%",
@@ -191,6 +208,7 @@ const I18N = {
       power: "Power drawn at the plug. A lower power follows the sun better or keeps you within your contract, but charging takes longer. The values get more accurate with each charge, by comparing the car's setting with the plug's reading. With SEE, if installed and aware of the car, the power can follow the sun; there is no end time then. The choice applies to this charge only.",
       away: "Level kept by the car or its add-on board, used when it charges elsewhere, without Home Assistant. It only works if the car's automatic stop is active. While the car is away, it cannot be changed from here.",
       battery: "Latest values sent by the car. While it sleeps they stay displayed with the time of the reading. A positive current charges the battery. Tap a value to see its history.",
+      capacity: "Energy that entered the battery divided by the level gained, during a charge from 40% or less up to 100%, even in several steps. It is an estimate, independent of the health reported by the car. It is rather flattering, as slightly more energy goes in than comes out, and cold weather changes it: watch its trend above all. The value shown is the middle one of the last 5 measurements.",
       care: "A charge counts as partial if the battery gained at least 2% without being full. An occasional 100% charge helps the car recalibrate its level and may let it balance its modules. The thresholds are indicative, not a manufacturer rule: change them in the advanced settings. Preferably finish it right before leaving.",
       session: "Current or last charge: energy measured at the plug and where it came from. Charger efficiency compares the energy that entered the battery with the plug's; it only shows if the car answered during almost all of the charge.",
       history: "Energy, cost and savings of all charges in the period. Solar and home battery energy count as saved.",
@@ -231,11 +249,13 @@ class EvChargeCard extends HTMLElement {
     this._help = null;
     this._error = null;
     this._images = {};
+    this._painted = {}; // ce qui est affiché, morceau par morceau
     // La fenêtre de détail reste à part : la carte se redessine sans la fermer
     this._root = document.createElement("div");
     this._root.style.display = "contents";
     this._dialog = document.createElement("dialog");
     this._dialog.className = "details";
+    this._dialog.innerHTML = `<div class="details-body"></div><button class="bk" data-close-details></button>`;
     this.shadowRoot.append(this._root, this._dialog);
     this.shadowRoot.addEventListener("click", (ev) => this._onClick(ev));
     this.shadowRoot.addEventListener("input", (ev) => this._onInput(ev, false));
@@ -378,12 +398,14 @@ class EvChargeCard extends HTMLElement {
       ids.push(m.attributes.plug_power_entity, m.attributes.plug_switch_entity);
     }
     const b = this._hass.states[this._id("niveau_batterie")];
+    const c = this._hass.states[this._id("capacite_mesuree")];
     const extra = [
       m && m.attributes.end_time, m && m.attributes.target_soc, m && m.attributes.plugged,
       m && JSON.stringify([m.attributes.stopping, m.attributes.charge_powers, m.attributes.power_limit, m.attributes.power_followed]),
       m && JSON.stringify(m.attributes.scheduled_start), m && m.attributes.next_offpeak, m && m.attributes.offpeak_source,
       b && b.state, b && JSON.stringify(b.attributes.readings), b && b.attributes.measured_at, b && b.attributes.estimated,
-      b && JSON.stringify([b.attributes.cells, b.attributes.module_temps, b.attributes.aux_battery]),
+      b && JSON.stringify([b.attributes.cells, b.attributes.module_temps, b.attributes.aux_battery, b.attributes.aux_charging]),
+      c && c.state, c && JSON.stringify(c.attributes),
       JSON.stringify(this._see()), JSON.stringify(this._away()),
     ];
     ids.push(this._id("charges_partielles"), this._id("derniere_charge_complete"), this._id("duree_restante"),
@@ -439,7 +461,7 @@ class EvChargeCard extends HTMLElement {
       if (!this._dialog.open) this._dialog.showModal();
       return;
     }
-    // Croix, ou clic à côté de la fenêtre
+    // Touche Retour, ou clic à côté de la fenêtre
     if (ev.target === this._dialog || ev.target.closest("[data-close-details]")) {
       this._dialog.close();
       return;
@@ -638,6 +660,8 @@ class EvChargeCard extends HTMLElement {
 
   _onInput(ev, rerender) {
     const t = ev.target;
+    // La saisie a changé la page : ces morceaux sont à refaire au prochain rendu
+    this._painted.control = this._painted.away = null;
     if (t && t.dataset && t.dataset.away !== undefined) {
       this._awayLevel = Number(t.value);
       this._armTimer();
@@ -1137,7 +1161,8 @@ class EvChargeCard extends HTMLElement {
       ${this._hasDetails(a) ? `<button class="details-btn" data-details>
         <ha-icon icon="mdi:battery-heart-variant"></ha-icon><span>${this._t("details")}</span>
         <ha-icon class="chev" icon="mdi:chevron-right"></ha-icon></button>` : ""}
-      ${this._renderAux(a.aux_battery || [])}
+      ${this._renderCapacity()}
+      ${this._renderAux(a.aux_battery || [], a.aux_charging)}
       ${cold}
       <div class="care">
         <div class="endline"><ha-icon icon="mdi:battery-sync"></ha-icon><span>${this._t("care")} : <b>${partial}</b> ${this._t("care_since")}</span>${this._ib("care")}</div>
@@ -1148,15 +1173,34 @@ class EvChargeCard extends HTMLElement {
     </div>`;
   }
 
+  // Capacité mesurée : valeur, ou ce qu'il faut pour l'avoir, et pourquoi la dernière charge n'a pas servi
+  _renderCapacity() {
+    const id = this._id("capacite_mesuree");
+    const s = this._hass.states[id];
+    if (!s || s.state === "unavailable") return "";
+    const a = s.attributes;
+    const value = this._num(id);
+    const share = value !== null && a.percent_of_new ? `, ${this._t("cap_new", { v: a.percent_of_new })}` : "";
+    const when = a.measured_at ? new Date(a.measured_at).toLocaleDateString(this._lang, { day: "2-digit", month: "2-digit", year: "numeric" }) : "";
+    const about = value === null ? this._t("cap_none") : this._t(a.first_estimate ? "cap_first" : "cap_many", { n: a.measures, t: when });
+    const note = a.running_from != null
+      ? this._t("cap_running", { v: this._fmt(a.running_from, 0) })
+      : a.not_kept ? this._t(`cap_${a.not_kept}`, { v: this._fmt(a.not_kept_value, a.not_kept === "range" ? 1 : 0) }) : "";
+    return `<div class="endline aux" data-info="${id}"><ha-icon icon="mdi:battery-check-outline"></ha-icon>
+        <span>${this._t("cap")} : <b>${value === null ? "—" : `${this._fmt(value, 1)} kWh`}</b>${share}</span>${this._ib("capacity")}</div>
+      ${this._bubble("capacity")}
+      <div class="hint">${about}</div>${note ? `<div class="hint">${note}</div>` : ""}`;
+  }
+
   // Batterie 12 V : le relevé le plus récent et sa date, sans avis sur son état
-  _renderAux(list) {
+  _renderAux(list, charging) {
     if (!list.length) return "";
     const last = list.filter((x) => x.t).sort((x, y) => new Date(x.t) - new Date(y.t)).pop();
     const when = last
       ? this._t("measured", { t: new Date(last.t).toLocaleString(this._lang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) })
       : this._t("no_reading");
     return `<div class="endline aux" data-info="${(last || list[0]).entity}"><ha-icon icon="mdi:car-battery"></ha-icon>
-      <span>${this._t("aux")} : <b>${last ? `${this._fmt(last.v, 2)} V` : "—"}</b></span><span class="soft">${when}</span></div>`;
+      <span>${this._t(charging ? "aux_charging" : "aux")} : <b>${last ? `${this._fmt(last.v, 2)} V` : "—"}</b></span><span class="soft">${when}</span></div>`;
   }
 
   // ------------------------------------------------------------------
@@ -1190,9 +1234,9 @@ class EvChargeCard extends HTMLElement {
     const when = last
       ? this._t("measured", { t: new Date(last).toLocaleString(this._lang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) })
       : this._t("no_reading");
-    this._dialog.innerHTML = `
-      <div class="details-head"><b>${this._t("details")}</b>
-        <button class="close" data-close-details aria-label="${this._t("close")}"><ha-icon icon="mdi:close"></ha-icon></button></div>
+    this._dialog.querySelector(".bk").textContent = `← ${this._t("back")}`;
+    this._paint("details", this._dialog.querySelector(".details-body"), `
+      <div class="details-head">${this._t("details")}</div>
       <div class="hint">${when}</div>
       ${known.length > 1 ? `<div class="tiles">
         ${tile(this._t("cell_low"), `${this._fmt(lo, 3)} V`)}
@@ -1203,7 +1247,7 @@ class EvChargeCard extends HTMLElement {
         ${marked ? `<div class="hint"><span class="dot low"></span>${this._t("cell_low")} <span class="dot high"></span>${this._t("cell_high")}</div>` : ""}` : ""}
       ${temps.length ? `<div class="details-title">${this._t("module_temps")}</div>
         <div class="tiles">${temps.map((m, i) => `<div class="tile" data-info="${m.entity}"><span>${this._t("module")} ${i + 1}</span>
-          <b>${m.v === null ? "—" : `${this._fmt(m.v, 0)} °C`}</b></div>`).join("")}</div>` : ""}`;
+          <b>${m.v === null ? "—" : `${this._fmt(m.v, 0)} °C`}</b></div>`).join("")}</div>` : ""}`);
   }
 
   _timePicker() {
@@ -1372,7 +1416,8 @@ class EvChargeCard extends HTMLElement {
     if (!this._hass || !this._config) return;
     const m = this._main;
     if (!m) {
-      this._root.innerHTML = `<ha-card><div class="warn">${this._t("not_found", { id: this._config.entity })}</div></ha-card>`;
+      this._painted = {};
+      this._root.innerHTML = `<style>${STYLE}</style><ha-card><div class="warn">${this._t("not_found", { id: this._config.entity })}</div></ha-card>`;
       return;
     }
     const a = m.attributes;
@@ -1406,50 +1451,59 @@ class EvChargeCard extends HTMLElement {
           .join("")}</div>`
       : "";
 
-    const hist = this._renderHistory();
-
     if (this._dialog.open) this._renderDetails();
-    this._root.innerHTML = `
-      <style>${STYLE}</style>
-      <ha-card>
-        <div class="head">
-          ${image ? `<img class="vehicle ${live ? "charging" : ""}" src="${image}" alt="">` : ""}
-          <div class="head-info">
-            <div class="title">${title}</div>
-            <div class="pill ${status.cls}" data-info="${this._config.entity}">
-              <ha-icon icon="${status.icon}"></ha-icon>${status.text}
-            </div>
-            <div class="power" ${a.plug_power_entity ? `data-info="${a.plug_power_entity}"` : ""}>
-              <span class="power-val">${power === null ? "—" : Math.round(power)}</span><span class="power-unit">W</span>
-            </div>
-          </div>
-        </div>
-        ${this._renderControl(sw, live, title)}
-        ${this._awayBlock()}
-        ${liveBar}
-        ${this._renderBattery(live)}
+    if (!this._root.querySelector("[data-p]")) {
+      const part = (key) => `<div class="p" data-p="${key}"></div>`;
+      this._root.innerHTML = `
+        <style>${STYLE}</style>
+        <ha-card>
+          <div class="head">${part("image")}<div class="head-info">${part("title")}${part("status")}${part("power")}</div></div>
+          ${["control", "away", "bar", "battery", "session", "history"].map(part).join("")}
+        </ha-card>`;
+    }
+    const parts = {
+      image: image ? `<img class="vehicle ${live ? "charging" : ""}" src="${image}" alt="">` : "",
+      title: `<div class="title">${title}</div>`,
+      status: `<div class="pill ${status.cls}" data-info="${this._config.entity}"><ha-icon icon="${status.icon}"></ha-icon>${status.text}</div>`,
+      power: `<div class="power" ${a.plug_power_entity ? `data-info="${a.plug_power_entity}"` : ""}>
+        <span class="power-val">${power === null ? "—" : Math.round(power)}</span><span class="power-unit">W</span></div>`,
+      control: this._renderControl(sw, live, title),
+      away: this._awayBlock(),
+      bar: liveBar,
+      battery: this._renderBattery(live),
+      session: this._renderSession(live, session),
+      history: this._renderHistory(),
+    };
+    for (const [key, html] of Object.entries(parts)) this._paint(key, this._root.querySelector(`[data-p="${key}"]`), html);
+  }
 
-        <div class="section">
-          <div class="section-title">${live ? this._t("live_title") : this._t("last_title")} ${this._ib("session")}</div>
-          ${this._bubble("session")}
-          <div class="facts">
-            <div class="fact" data-info="${this._id("session_debut")}"><span>${this._t("start")}</span><b>${this._date(this._id("session_debut"))}</b></div>
-            <div class="fact" data-info="${this._id("session_fin")}"><span>${this._t("end")}</span><b>${live ? this._t("ongoing") : this._date(this._id("session_fin"))}</b></div>
-            <div class="fact" data-info="${this._id("session_duree")}"><span>${this._t("duration")}</span><b>${this._duration(this._num(this._id("session_duree")))}</b></div>
-            <div class="fact" data-info="${this._id("session_energie")}"><span>${this._t("energy")}</span><b>${this._fmt(this._num(this._id("session_energie")), 2)} kWh</b></div>
-            ${this._sessionBattery()}
-          </div>
-          <div class="split">
-            ${this._donut(session)}
-            <div class="legend">${this._legend(session)}</div>
-          </div>
-          <div class="money">
-            <div class="chip cost" data-info="${this._id("session_cout")}"><ha-icon icon="mdi:cash-minus"></ha-icon><span>${this._t("cost")}</span><b>${this._money(this._num(this._id("session_cout")))}</b></div>
-            <div class="chip save" data-info="${this._id("session_economie")}"><ha-icon icon="mdi:piggy-bank-outline"></ha-icon><span>${this._t("saved")}</span><b>${this._money(this._num(this._id("session_economie")))}</b></div>
-          </div>
-        </div>
-        ${hist}
-      </ha-card>`;
+  // Seul ce qui a changé est refait : la page ne bouge pas pendant la lecture
+  _paint(key, box, html) {
+    if (this._painted[key] === html) return;
+    this._painted[key] = html;
+    box.innerHTML = html;
+  }
+
+  _renderSession(live, session) {
+    return `<div class="section">
+      <div class="section-title">${live ? this._t("live_title") : this._t("last_title")} ${this._ib("session")}</div>
+      ${this._bubble("session")}
+      <div class="facts">
+        <div class="fact" data-info="${this._id("session_debut")}"><span>${this._t("start")}</span><b>${this._date(this._id("session_debut"))}</b></div>
+        <div class="fact" data-info="${this._id("session_fin")}"><span>${this._t("end")}</span><b>${live ? this._t("ongoing") : this._date(this._id("session_fin"))}</b></div>
+        <div class="fact" data-info="${this._id("session_duree")}"><span>${this._t("duration")}</span><b>${this._duration(this._num(this._id("session_duree")))}</b></div>
+        <div class="fact" data-info="${this._id("session_energie")}"><span>${this._t("energy")}</span><b>${this._fmt(this._num(this._id("session_energie")), 2)} kWh</b></div>
+        ${this._sessionBattery()}
+      </div>
+      <div class="split">
+        ${this._donut(session)}
+        <div class="legend">${this._legend(session)}</div>
+      </div>
+      <div class="money">
+        <div class="chip cost" data-info="${this._id("session_cout")}"><ha-icon icon="mdi:cash-minus"></ha-icon><span>${this._t("cost")}</span><b>${this._money(this._num(this._id("session_cout")))}</b></div>
+        <div class="chip save" data-info="${this._id("session_economie")}"><ha-icon icon="mdi:piggy-bank-outline"></ha-icon><span>${this._t("saved")}</span><b>${this._money(this._num(this._id("session_economie")))}</b></div>
+      </div>
+    </div>`;
   }
 
   _sessionBattery() {
@@ -1500,6 +1554,7 @@ class EvChargeCard extends HTMLElement {
 
 const STYLE = `
   ha-card { padding: 16px; overflow: hidden; }
+  .p { display: contents; }
   .warn { padding: 8px; color: var(--error-color); }
   .head { display: flex; align-items: center; gap: 16px; }
   .vehicle { width: 42%; max-width: 230px; min-width: 120px; height: auto; filter: drop-shadow(0 6px 10px rgba(0,0,0,.25)); }
@@ -1598,12 +1653,17 @@ const STYLE = `
   .details-btn ha-icon { --mdc-icon-size: 20px; color: #2fb36b; }
   .details-btn span { flex: 1; text-align: left; }
   .details-btn .chev { color: var(--secondary-text-color); }
-  dialog.details { box-sizing: border-box; width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px); overflow-y: auto;
+  dialog.details { box-sizing: border-box; width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px); overflow: hidden;
     padding: 16px; border: none; border-radius: 16px; background: var(--card-background-color, #fff); color: var(--primary-text-color);
     font-family: var(--paper-font-body1_-_font-family, inherit); box-shadow: 0 12px 40px rgba(0,0,0,.4); }
+  dialog.details[open] { display: flex; flex-direction: column; }
+  .details-body { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+  .bk { flex: none; min-height: 48px; margin-top: 12px; border: none; border-radius: 12px; background: #1a73e8; color: #fff;
+    font: inherit; font-weight: 600; cursor: pointer; }
+  .bk:active { background: #1257b0; }
+  @media (hover: hover) { .bk:hover { background: #1257b0; } }
   dialog.details::backdrop { background: rgba(0,0,0,.55); }
-  .details-head { display: flex; align-items: center; justify-content: space-between; font-size: 1.2em; }
-  .details-head .close { display: flex; padding: 8px; margin: -8px; border: none; background: none; color: inherit; cursor: pointer; }
+  .details-head { font-size: 1.2em; font-weight: 600; }
   .details-title { margin: 16px 0 8px; font-weight: 600; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 8px; margin-top: 10px; }
   .tile { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px; border-radius: 10px; background: var(--secondary-background-color); }

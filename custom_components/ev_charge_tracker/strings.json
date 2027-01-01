@@ -36,7 +36,7 @@
             "description": "If the car reports to Home Assistant. These sensors may be unavailable while it sleeps.",
             "data": {
               "vehicle_soc": "Battery level",
-              "vehicle_soh": "Battery health (SOH)",
+              "vehicle_soh": "Health reported by the car (SOH)",
               "vehicle_voltage": "Battery voltage",
               "vehicle_current": "Battery current",
               "vehicle_power": "Battery power",
@@ -49,6 +49,7 @@
               "vehicle_cells": "Cells: voltages",
               "vehicle_module_temps": "Modules: temperatures",
               "vehicle_aux_battery": "12 V battery: voltage",
+              "vehicle_aux_charging": "These sensors give the charging voltage of the 12 V battery",
               "vehicle_charging": "Car charging",
               "vehicle_invert": "Invert current and power sign",
               "vehicle_stop": "Car's stop charging button",
@@ -58,10 +59,10 @@
             },
             "data_description": {
               "vehicle_soc": "Charge percentage. Needed to stop at a level and count charges.",
-              "vehicle_soh": "Remaining capacity compared to new, in %.",
+              "vehicle_soh": "Value given by the car. How it is computed depends on the manufacturer.",
               "vehicle_voltage": "Total voltage, in volts.",
               "vehicle_current": "Positive while charging. Otherwise, tick “Invert”.",
-              "vehicle_power": "Without it, computed from voltage and current.",
+              "vehicle_power": "Without this sensor it is computed from voltage and current. Also lets the tracker measure the battery capacity.",
               "vehicle_temp_min": "Coldest battery module.",
               "vehicle_temp_max": "Hottest battery module.",
               "vehicle_temp_charger": "On-board charger.",
@@ -71,6 +72,7 @@
               "vehicle_cells": "One sensor per cell, in order. Adds the “Battery details” button to the card.",
               "vehicle_module_temps": "One sensor per module, in order.",
               "vehicle_aux_battery": "One or more sensors, in volts. The card shows the latest reading and its date. No verdict on the battery's health.",
+              "vehicle_aux_charging": "Tick if the 12 V battery is read while the car is recharging it. The card then says “12 V recharge”.",
               "vehicle_charging": "Confirms the start of charging sooner.",
               "vehicle_invert": "Tick if the current is negative while charging.",
               "vehicle_stop": "Button asking the car to stop charging. The plug is turned off only afterwards, or after 30 seconds if the car does not obey.",
@@ -100,7 +102,7 @@
               "delay_on": "Time above threshold before a session starts.",
               "delay_off": "Time below threshold before the session ends.",
               "default_target": "Level suggested by the card. 80% is gentler for daily use.",
-              "capacity": "0 = unknown. Used to estimate the level when the car is silent; the real energy is then learned.",
+              "capacity": "0 = unknown. Usable capacity of the battery when new. Used to estimate the level when the car does not answer and to compare the measured capacity with new.",
               "max_partial": "Number of partial charges (0 = never). Indicative, not a manufacturer rule.",
               "max_days": "Days since the last full charge, if there were partial ones (0 = never).",
               "max_gap": "Measured with the battery at rest (0 = never).",
@@ -166,7 +168,7 @@
             "description": "If the car reports to Home Assistant. These sensors may be unavailable while it sleeps.",
             "data": {
               "vehicle_soc": "Battery level",
-              "vehicle_soh": "Battery health (SOH)",
+              "vehicle_soh": "Health reported by the car (SOH)",
               "vehicle_voltage": "Battery voltage",
               "vehicle_current": "Battery current",
               "vehicle_power": "Battery power",
@@ -179,6 +181,7 @@
               "vehicle_cells": "Cells: voltages",
               "vehicle_module_temps": "Modules: temperatures",
               "vehicle_aux_battery": "12 V battery: voltage",
+              "vehicle_aux_charging": "These sensors give the charging voltage of the 12 V battery",
               "vehicle_charging": "Car charging",
               "vehicle_invert": "Invert current and power sign",
               "vehicle_stop": "Car's stop charging button",
@@ -188,10 +191,10 @@
             },
             "data_description": {
               "vehicle_soc": "Charge percentage. Needed to stop at a level and count charges.",
-              "vehicle_soh": "Remaining capacity compared to new, in %.",
+              "vehicle_soh": "Value given by the car. How it is computed depends on the manufacturer.",
               "vehicle_voltage": "Total voltage, in volts.",
               "vehicle_current": "Positive while charging. Otherwise, tick “Invert”.",
-              "vehicle_power": "Without it, computed from voltage and current.",
+              "vehicle_power": "Without this sensor it is computed from voltage and current. Also lets the tracker measure the battery capacity.",
               "vehicle_temp_min": "Coldest battery module.",
               "vehicle_temp_max": "Hottest battery module.",
               "vehicle_temp_charger": "On-board charger.",
@@ -201,6 +204,7 @@
               "vehicle_cells": "One sensor per cell, in order. Adds the “Battery details” button to the card.",
               "vehicle_module_temps": "One sensor per module, in order.",
               "vehicle_aux_battery": "One or more sensors, in volts. The card shows the latest reading and its date. No verdict on the battery's health.",
+              "vehicle_aux_charging": "Tick if the 12 V battery is read while the car is recharging it. The card then says “12 V recharge”.",
               "vehicle_charging": "Confirms the start of charging sooner.",
               "vehicle_invert": "Tick if the current is negative while charging.",
               "vehicle_stop": "Button asking the car to stop charging. The plug is turned off only afterwards, or after 30 seconds if the car does not obey.",
@@ -230,7 +234,7 @@
               "delay_on": "Time above threshold before a session starts.",
               "delay_off": "Time below threshold before the session ends.",
               "default_target": "Level suggested by the card. 80% is gentler for daily use.",
-              "capacity": "0 = unknown. Used to estimate the level when the car is silent; the real energy is then learned.",
+              "capacity": "0 = unknown. Usable capacity of the battery when new. Used to estimate the level when the car does not answer and to compare the measured capacity with new.",
               "max_partial": "Number of partial charges (0 = never). Indicative, not a manufacturer rule.",
               "max_days": "Days since the last full charge, if there were partial ones (0 = never).",
               "max_gap": "Measured with the battery at rest (0 = never).",
@@ -369,6 +373,9 @@
       },
       "duree_restante": {
         "name": "Time to target"
+      },
+      "capacite_mesuree": {
+        "name": "Measured capacity"
       }
     }
   },

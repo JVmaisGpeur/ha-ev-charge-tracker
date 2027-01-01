@@ -25,7 +25,7 @@ def test_memes_cles():
 def test_entites_traduites():
     fr = _load("translations/fr.json")["entity"]
     src = (BASE / "sensor.py").read_text(encoding="utf-8")
-    keys = set(re.findall(r'(?:key=|_(?:power|percent|total_energy|total_money|session_energy|session_money)\(|"sensor", )"(\w+)"', src))
+    keys = set(re.findall(r'(?:key=|_(?:power|percent|total_energy|total_money|session_energy|session_money)\(|"sensor", |_KEY = )"(\w+)"', src))
     assert len(keys) > 30 and keys == set(fr["sensor"]), keys ^ set(fr["sensor"])
     src = (BASE / "binary_sensor.py").read_text(encoding="utf-8")
     assert set(re.findall(r'"binary_sensor", "(\w+)"', src)) == set(fr["binary_sensor"])
@@ -37,7 +37,7 @@ def test_champs_traduits():
     fr = _load("translations/fr.json")
     for step in (fr["config"]["step"]["user"], fr["options"]["step"]["init"]):
         assert {f"vehicle_{k}" for k in sensors} <= set(step["sections"]["vehicle"]["data"])
-        assert {"vehicle_cells", "vehicle_module_temps", "vehicle_aux_battery", "vehicle_stop", "vehicle_limit",
+        assert {"vehicle_cells", "vehicle_module_temps", "vehicle_aux_battery", "vehicle_aux_charging", "vehicle_stop", "vehicle_limit",
                 "vehicle_away_level", "vehicle_away_mode"} <= set(step["sections"]["vehicle"]["data"])
         assert {"threshold", "default_target", "max_partial"} <= set(step["sections"]["advanced"]["data"])
 

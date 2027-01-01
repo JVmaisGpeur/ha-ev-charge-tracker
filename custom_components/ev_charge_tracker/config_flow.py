@@ -27,6 +27,7 @@ from .const import (
     CONF_OFFPEAK_END,
     CONF_OFFPEAK_START,
     CONF_OFFPEAK_WEEKEND,
+    CONF_VEHICLE_AUX_CHARGING,
     CONF_VEHICLE_CHARGING,
     CONF_VEHICLE_INVERT,
     CONF_VEHICLE_LIMIT,
@@ -93,6 +94,7 @@ def _vehicle_schema() -> vol.Schema:
     """Capteurs de la voiture connectée, tous facultatifs."""
     fields: dict = {vol.Optional(conf): _SENSOR for conf in VEHICLE_SENSORS.values()}
     fields.update({vol.Optional(conf): _SENSORS for conf in VEHICLE_DETAILS.values()})
+    fields[vol.Optional(CONF_VEHICLE_AUX_CHARGING, default=False)] = _BOOL
     fields[vol.Optional(CONF_VEHICLE_CHARGING)] = selector.EntitySelector(
         selector.EntitySelectorConfig(domain="binary_sensor")
     )

@@ -48,7 +48,7 @@ it works with any vehicle whose charging goes through a plug that measures its c
 | ☀️ | **Solar power** (W or kW) | ➖ | inverter, micro-inverters, meter on the PV line… |
 | 🔋 | **Home battery power** (W or kW) | ➖ | any home battery |
 | 💶 | **Current price per kWh** (in your currency) | ✅ | `input_number.price_kwh`, price sensor… |
-| 🚗 | **Car sensors** (battery level, SOH, voltage, current, temperatures…) | ➖ | OBD / CAN box under ESPHome, manufacturer integration… |
+| 🚗 | **Car sensors** (battery level, health, voltage, current, temperatures…) | ➖ | OBD / CAN box under ESPHome, manufacturer integration… |
 
 Without solar or batteries, all energy is simply counted as coming from the grid.
 
@@ -151,6 +151,7 @@ With a battery level sensor:
 | `sensor.zoe_charges_partielles_total`, `sensor.zoe_charges_completes` | Counters since installation |
 | `sensor.zoe_derniere_charge_complete` | Date of the last 100% charge |
 | `sensor.zoe_energie_restante` / `_duree_restante` | Energy at the plug and time to the wanted level, learned from your charges |
+| `sensor.zoe_capacite_mesuree` | Measured battery capacity (kWh), if the car also gives its power (attributes `measures`, `percent_of_new`, `level_start`, `level_end`, `running_from`, `not_kept`) |
 | `binary_sensor.zoe_charge_complete_conseillee` | A 100% charge is advised (attribute `reasons`) |
 
 `binary_sensor.zoe_branchee` always exists: plugged in, confirmed by you or by a charge, forgotten when the car moves.
@@ -234,7 +235,9 @@ In **Configure → Connected car**, pick the sensors your car provides. Only the
 - **Sleeping car**: its sensors may become unavailable, the last reading stays displayed with its time. If it goes silent for more than 3 minutes while charging, the level is **estimated** from the plug's energy (enter the capacity in the advanced settings; otherwise it is learned after a charge of 10% or more). Without a known capacity, charging cannot stop at the wanted level while the car is silent.
 - **100% charge advised**: after 10 partial charges or 30 days, as you prefer. These thresholds are **indicative**, not a manufacturer rule: follow your vehicle's manual first.
 - **Battery details**: if your car provides the voltage of each cell or the temperature of each module, pick these sensors **in order**. A “Battery details” button then appears on the card and opens a window: one bar per cell, the lowest, the highest and their gap. From a 20 mV gap, these two cells are coloured; this is a visual cue, not a diagnosis. Tap a cell or a module to see its history.
-- **12 V battery**: if your car provides the voltage of its 12 V battery, the card shows the latest reading and its date. With several sensors (after a trip, after a charge…), it shows the most recent one. The card does not say whether the battery is good: compare readings taken in the same conditions instead, by tapping the line to see the history.
+- **12 V battery**: if your car provides the voltage of its 12 V battery, the card shows the latest reading and its date. With several sensors (after a trip, after a charge…), it shows the most recent one. The card does not say whether the battery is good: compare readings taken in the same conditions instead, by tapping the line to see the history. If it is read while the car is recharging it, tick the matching box: the card then says “12 V recharge”.
+- **Health reported by the car**: value (SOH) given by the car; how it is computed depends on the manufacturer.
+- **Measured capacity**: with the car's level and power (or its voltage and current), the tracker makes its own estimate, in kWh. It takes a charge from **40% or less** up to **100%**, in one or several steps, within 24 hours and without driving in between; the car must answer during at least 95% of the charge. The card shows the middle value of the last 5 measurements; below 3 measurements it is a first estimate. Enter the usable capacity when new in the advanced settings to see the comparison. It is rather flattering, as slightly more energy goes in than comes out, and cold weather changes it: watch its trend above all.
 
 ```yaml
 action: ev_charge_tracker.start_charge

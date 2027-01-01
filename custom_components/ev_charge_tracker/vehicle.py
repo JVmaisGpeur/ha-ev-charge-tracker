@@ -17,6 +17,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import TemperatureConverter
 
 from . import battery
+from .capacity import CapacityMeter
 from .const import (
     CONF_CAPACITY,
     CONF_DEFAULT_TARGET,
@@ -99,16 +100,18 @@ class VehicleMixin:
         self.vs: dict[str, Any] = {}
         self._dc_power: float | None = None
         self.advised = False
+        self.meter = CapacityMeter()
         self._no_power_unsub = None
 
     def _vehicle_data(self) -> dict[str, Any]:
-        return {key: getattr(self, key) for key in self._PERSISTED}
+        return {**{key: getattr(self, key) for key in self._PERSISTED}, "capacity": self.meter.data}
 
     def _vehicle_load(self, data: dict[str, Any]) -> None:
         for key in self._PERSISTED:
             if key in data:
                 setattr(self, key, data[key])
-        # Capteurs retirés des réglages : leurs relevés ne servent plus
+        # Capteurs retirés des réglages : leurs relevés et la capacité mesurée ne servent plus
+        self.meter = CapacityMeter(data.get("capacity") if self.has_capacity else None)
         kept = {e for group in VEHICLE_DETAILS for e in self._detail_ids(group)}
         self.details = {e: read for e, read in (self.details or {}).items() if e in kept}
 
@@ -116,6 +119,20 @@ class VehicleMixin:
     @property
     def has_soc(self) -> bool:
         return bool(self.cfg.get(VEHICLE_SENSORS["soc"]))
+
+    @property
+    def has_capacity(self) -> bool:
+        """La capacité se mesure avec le niveau et la puissance donnés par la voiture."""
+        has = lambda *keys: all(self.cfg.get(VEHICLE_SENSORS[key]) for key in keys)  # noqa: E731
+        return has("soc") and (has("power") or has("voltage", "current"))
+
+    @property
+    def capacity_details(self) -> dict[str, Any]:
+        return self.meter.details(dt_util.utcnow(), self._new_capacity, self.reading("odometer"))
+
+    @property
+    def _new_capacity(self) -> float:
+        return float(self.cfg.get(CONF_CAPACITY, DEFAULT_CAPACITY))
 
     @property
     def default_target(self) -> float:
@@ -131,7 +148,7 @@ class VehicleMixin:
 
     @property
     def _per_percent(self) -> float | None:
-        return battery.kwh_per_percent(self.learned, float(self.cfg.get(CONF_CAPACITY, DEFAULT_CAPACITY)))
+        return battery.kwh_per_percent(self.learned, self._new_capacity)
 
     def _vehicle_entities(self) -> list[str]:
         ids = [self.cfg.get(conf) for conf in VEHICLE_SENSORS.values()]
@@ -241,6 +258,9 @@ class VehicleMixin:
                     if self.vs.get("start") is None:
                         self.vs["start"] = value
                     self.vs["end"] = value
+                    self.meter.level(dt_util.utcnow(), value, self._battery_temp)
+        if self.charging:
+            self.meter.moved(self.reading("odometer"))
         if "power" in live:
             self._dc_power = live["power"]
         elif "voltage" in live and "current" in live:
@@ -251,6 +271,11 @@ class VehicleMixin:
             self.gap_rest = live["cell_gap"]
         if self.has_soc and self.since is None:
             self.since = dt_util.utcnow().isoformat()
+
+    @property
+    def _battery_temp(self) -> float | None:
+        low = self.reading("temp_min")
+        return low if low is not None else self.reading("temp_max")
 
     @callback
     def _integrate_vehicle(self, seconds: float) -> None:
@@ -403,6 +428,8 @@ class VehicleMixin:
             "covered": 0.0,
             "active": 0.0,
         }
+        if self.has_capacity:
+            self.meter.begin(dt_util.utcnow(), self.vs["start"], self.reading("odometer"), self._battery_temp)
 
     @callback
     def _vehicle_session_end(self, wall_kwh: float) -> None:
@@ -420,6 +447,8 @@ class VehicleMixin:
             # Une charge complète finit au ralenti : elle fausserait l'énergie par %.
             self.learned = battery.learn(self.learned, start, end, wall_kwh)
         self.vs["kind"] = kind
+        counted = start is not None and end is not None and end - start >= battery.MIN_COUNT_GAIN
+        self.meter.end(dt_util.utcnow(), self._full_level, self._new_capacity, self.reading("odometer"), counted)
         active = self.vs.get("active", 0.0)
         # Une charge limitée ne dit rien de la puissance habituelle
         if kind and active >= 600 and wall_kwh > 0 and not self.vs.get("limited"):

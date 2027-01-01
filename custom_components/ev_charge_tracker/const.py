@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "ev_charge_tracker"
-VERSION = "1.9.0"
+VERSION = "1.10.0"
 
 STATIC_URL = f"/{DOMAIN}_static"
 CARD_FILENAME = "ev-charge-card.js"
@@ -43,6 +43,8 @@ CONF_VEHICLE_CELLS = "vehicle_cells"
 CONF_VEHICLE_MODULE_TEMPS = "vehicle_module_temps"
 # Batterie 12 V (facultatif) : un ou plusieurs capteurs, la carte montre le relevé le plus récent
 CONF_VEHICLE_AUX = "vehicle_aux_battery"
+# Ces relevés sont faits pendant que la voiture recharge la 12 V : la carte le dit
+CONF_VEHICLE_AUX_CHARGING = "vehicle_aux_charging"
 VEHICLE_DETAILS = {
     "cells": CONF_VEHICLE_CELLS,
     "module_temps": CONF_VEHICLE_MODULE_TEMPS,

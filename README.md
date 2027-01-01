@@ -48,7 +48,7 @@ il fonctionne avec n'importe quel véhicule dont la recharge passe par une prise
 | ☀️ | **Puissance solaire** (W ou kW) | ➖ | onduleur, micro-onduleurs, Shelly sur la ligne PV… |
 | 🔋 | **Puissance des batteries domestiques** (W ou kW) | ➖ | Zendure, Marstek, Victron… |
 | 💶 | **Prix actuel du kWh** (dans votre monnaie) | ✅ | `input_number.prix_kwh`, capteur Tempo / EDF… |
-| 🚗 | **Capteurs de la voiture** (niveau de batterie, SOH, tension, courant, températures…) | ➖ | boîtier OBD / CAN sous ESPHome, intégration du constructeur… |
+| 🚗 | **Capteurs de la voiture** (niveau de batterie, santé, tension, courant, températures…) | ➖ | boîtier OBD / CAN sous ESPHome, intégration du constructeur… |
 
 Sans solaire ni batteries, toute l'énergie est simplement comptée comme venant du réseau.
 
@@ -153,6 +153,7 @@ Avec un capteur de niveau de batterie :
 | `sensor.zoe_charges_partielles_total`, `sensor.zoe_charges_completes` | Compteurs depuis l'installation |
 | `sensor.zoe_derniere_charge_complete` | Date de la dernière charge à 100 % |
 | `sensor.zoe_energie_restante` / `_duree_restante` | Énergie à la prise et durée jusqu'au niveau visé, apprises sur vos charges |
+| `sensor.zoe_capacite_mesuree` | Capacité mesurée de la batterie (kWh), si la voiture donne aussi sa puissance (attributs `measures`, `percent_of_new`, `level_start`, `level_end`, `running_from`, `not_kept`) |
 | `binary_sensor.zoe_charge_complete_conseillee` | Une charge à 100 % est conseillée (attribut `reasons`) |
 
 `binary_sensor.zoe_branchee` existe toujours : branchement confirmé par vous ou par une charge, oublié quand la voiture roule.
@@ -238,7 +239,9 @@ Dans **Configurer → Voiture connectée**, choisissez les capteurs que votre vo
 - **Voiture qui dort** : ses capteurs peuvent devenir indisponibles, le dernier relevé reste affiché avec son heure. Si elle se tait plus de 3 minutes en pleine charge, le niveau est **estimé** avec l'énergie de la prise (indiquez la capacité dans les réglages avancés ; sinon elle est apprise après une charge de 10 % ou plus). Sans capacité connue, la charge ne peut pas s'arrêter au niveau voulu tant que la voiture ne répond pas.
 - **Charge à 100 % conseillée** : après 10 charges partielles ou 30 jours, au choix. Ces seuils sont **indicatifs**, ce n'est pas une consigne de constructeur : suivez d'abord la notice de votre véhicule.
 - **Détails batterie** : si votre voiture donne la tension de chaque cellule ou la température de chaque module, choisissez ces capteurs **dans l'ordre**. Un bouton « Détails batterie » apparaît alors sur la carte et ouvre une fenêtre : une barre par cellule, la plus basse, la plus haute et leur écart. À partir de 20 mV d'écart, ces deux cellules sont colorées ; c'est un repère visuel, pas un diagnostic. Touchez une cellule ou un module pour voir son historique.
-- **Batterie 12 V** : si votre voiture donne la tension de sa batterie 12 V, la carte affiche le dernier relevé et sa date. Avec plusieurs capteurs (après un trajet, après une charge…), elle montre le plus récent. La carte ne dit pas si la batterie est bonne : comparez plutôt des relevés faits dans les mêmes conditions, en touchant la ligne pour voir l'historique.
+- **Batterie 12 V** : si votre voiture donne la tension de sa batterie 12 V, la carte affiche le dernier relevé et sa date. Avec plusieurs capteurs (après un trajet, après une charge…), elle montre le plus récent. La carte ne dit pas si la batterie est bonne : comparez plutôt des relevés faits dans les mêmes conditions, en touchant la ligne pour voir l'historique. Si elle est relevée pendant que la voiture la recharge, cochez la case prévue : la carte écrit alors « Recharge de la 12 V ».
+- **Santé annoncée par la voiture** : valeur (SOH) donnée par la voiture, dont le calcul dépend du constructeur.
+- **Capacité mesurée** : avec le niveau et la puissance de la voiture (ou sa tension et son courant), le suivi fait sa propre estimation, en kWh. Il faut une charge partie de **40 % ou moins** et allée jusqu'à **100 %**, en une ou plusieurs fois, en moins de 24 heures et sans rouler entre-temps ; la voiture doit répondre pendant au moins 95 % de la charge. La carte montre la valeur du milieu des 5 dernières mesures ; en dessous de 3 mesures, c'est une première estimation. Indiquez la capacité utilisable du neuf dans les réglages avancés pour voir la comparaison. Elle est plutôt flatteuse, car il entre un peu plus d'énergie qu'il n'en ressort, et le froid la fait varier : regardez surtout son évolution.
 
 ```yaml
 action: ev_charge_tracker.start_charge

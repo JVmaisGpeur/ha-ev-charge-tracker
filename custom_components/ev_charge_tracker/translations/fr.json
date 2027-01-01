@@ -36,7 +36,7 @@
             "description": "Si la voiture remonte ses informations dans Home Assistant. Ces capteurs peuvent être indisponibles quand elle dort.",
             "data": {
               "vehicle_soc": "Niveau de batterie",
-              "vehicle_soh": "Santé de la batterie (SOH)",
+              "vehicle_soh": "Santé annoncée par la voiture (SOH)",
               "vehicle_voltage": "Tension de la batterie",
               "vehicle_current": "Courant de la batterie",
               "vehicle_power": "Puissance de la batterie",
@@ -49,6 +49,7 @@
               "vehicle_cells": "Cellules : tensions",
               "vehicle_module_temps": "Modules : températures",
               "vehicle_aux_battery": "Batterie 12 V : tension",
+              "vehicle_aux_charging": "Ces capteurs donnent la tension de recharge de la 12 V",
               "vehicle_charging": "Voiture en charge",
               "vehicle_invert": "Inverser le signe du courant et de la puissance",
               "vehicle_stop": "Arrêt de la charge par la voiture",
@@ -58,10 +59,10 @@
             },
             "data_description": {
               "vehicle_soc": "Pourcentage de charge. Nécessaire pour arrêter la charge à un niveau et compter les charges.",
-              "vehicle_soh": "Capacité restante par rapport au neuf, en %.",
+              "vehicle_soh": "Valeur donnée par la voiture. Son calcul dépend du constructeur.",
               "vehicle_voltage": "Tension totale, en volts.",
               "vehicle_current": "Positif quand la batterie se charge. Sinon, cochez « Inverser ».",
-              "vehicle_power": "Sans ce capteur, elle est calculée avec la tension et le courant.",
+              "vehicle_power": "Sans ce capteur, elle est calculée avec la tension et le courant. Permet aussi de mesurer la capacité de la batterie.",
               "vehicle_temp_min": "Module le plus froid de la batterie.",
               "vehicle_temp_max": "Module le plus chaud de la batterie.",
               "vehicle_temp_charger": "Chargeur embarqué dans la voiture.",
@@ -71,6 +72,7 @@
               "vehicle_cells": "Un capteur par cellule, dans l'ordre. Ajoute le bouton « Détails batterie » sur la carte.",
               "vehicle_module_temps": "Un capteur par module, dans l'ordre.",
               "vehicle_aux_battery": "Un ou plusieurs capteurs, en volts. La carte montre le dernier relevé et sa date. Aucun avis sur l'état de la batterie.",
+              "vehicle_aux_charging": "À cocher si la 12 V est relevée pendant que la voiture la recharge. La carte écrit alors « Recharge de la 12 V ».",
               "vehicle_charging": "Confirme plus vite le début de la charge.",
               "vehicle_invert": "À cocher si le courant est négatif pendant la charge.",
               "vehicle_stop": "Bouton qui demande à la voiture d'arrêter la charge. La prise n'est coupée qu'ensuite, ou au bout de 30 secondes si la voiture n'obéit pas.",
@@ -100,7 +102,7 @@
               "delay_on": "Durée au-dessus du seuil avant de démarrer une session.",
               "delay_off": "Durée sous le seuil avant de clôturer la session.",
               "default_target": "Niveau proposé par la carte. 80 % ménage la batterie au quotidien.",
-              "capacity": "0 = inconnue. Sert à estimer le niveau quand la voiture ne répond pas ; l'énergie réelle est ensuite apprise.",
+              "capacity": "0 = inconnue. Capacité utilisable de la batterie neuve. Sert à estimer le niveau quand la voiture ne répond pas et à comparer la capacité mesurée au neuf.",
               "max_partial": "Nombre de charges partielles (0 = jamais). Seuil indicatif, pas une consigne du constructeur.",
               "max_days": "Jours depuis la dernière charge complète, s'il y a eu des charges partielles (0 = jamais).",
               "max_gap": "Mesuré batterie au repos (0 = jamais).",
@@ -166,7 +168,7 @@
             "description": "Si la voiture remonte ses informations dans Home Assistant. Ces capteurs peuvent être indisponibles quand elle dort.",
             "data": {
               "vehicle_soc": "Niveau de batterie",
-              "vehicle_soh": "Santé de la batterie (SOH)",
+              "vehicle_soh": "Santé annoncée par la voiture (SOH)",
               "vehicle_voltage": "Tension de la batterie",
               "vehicle_current": "Courant de la batterie",
               "vehicle_power": "Puissance de la batterie",
@@ -179,6 +181,7 @@
               "vehicle_cells": "Cellules : tensions",
               "vehicle_module_temps": "Modules : températures",
               "vehicle_aux_battery": "Batterie 12 V : tension",
+              "vehicle_aux_charging": "Ces capteurs donnent la tension de recharge de la 12 V",
               "vehicle_charging": "Voiture en charge",
               "vehicle_invert": "Inverser le signe du courant et de la puissance",
               "vehicle_stop": "Arrêt de la charge par la voiture",
@@ -188,10 +191,10 @@
             },
             "data_description": {
               "vehicle_soc": "Pourcentage de charge. Nécessaire pour arrêter la charge à un niveau et compter les charges.",
-              "vehicle_soh": "Capacité restante par rapport au neuf, en %.",
+              "vehicle_soh": "Valeur donnée par la voiture. Son calcul dépend du constructeur.",
               "vehicle_voltage": "Tension totale, en volts.",
               "vehicle_current": "Positif quand la batterie se charge. Sinon, cochez « Inverser ».",
-              "vehicle_power": "Sans ce capteur, elle est calculée avec la tension et le courant.",
+              "vehicle_power": "Sans ce capteur, elle est calculée avec la tension et le courant. Permet aussi de mesurer la capacité de la batterie.",
               "vehicle_temp_min": "Module le plus froid de la batterie.",
               "vehicle_temp_max": "Module le plus chaud de la batterie.",
               "vehicle_temp_charger": "Chargeur embarqué dans la voiture.",
@@ -201,6 +204,7 @@
               "vehicle_cells": "Un capteur par cellule, dans l'ordre. Ajoute le bouton « Détails batterie » sur la carte.",
               "vehicle_module_temps": "Un capteur par module, dans l'ordre.",
               "vehicle_aux_battery": "Un ou plusieurs capteurs, en volts. La carte montre le dernier relevé et sa date. Aucun avis sur l'état de la batterie.",
+              "vehicle_aux_charging": "À cocher si la 12 V est relevée pendant que la voiture la recharge. La carte écrit alors « Recharge de la 12 V ».",
               "vehicle_charging": "Confirme plus vite le début de la charge.",
               "vehicle_invert": "À cocher si le courant est négatif pendant la charge.",
               "vehicle_stop": "Bouton qui demande à la voiture d'arrêter la charge. La prise n'est coupée qu'ensuite, ou au bout de 30 secondes si la voiture n'obéit pas.",
@@ -230,7 +234,7 @@
               "delay_on": "Durée au-dessus du seuil avant de démarrer une session.",
               "delay_off": "Durée sous le seuil avant de clôturer la session.",
               "default_target": "Niveau proposé par la carte. 80 % ménage la batterie au quotidien.",
-              "capacity": "0 = inconnue. Sert à estimer le niveau quand la voiture ne répond pas ; l'énergie réelle est ensuite apprise.",
+              "capacity": "0 = inconnue. Capacité utilisable de la batterie neuve. Sert à estimer le niveau quand la voiture ne répond pas et à comparer la capacité mesurée au neuf.",
               "max_partial": "Nombre de charges partielles (0 = jamais). Seuil indicatif, pas une consigne du constructeur.",
               "max_days": "Jours depuis la dernière charge complète, s'il y a eu des charges partielles (0 = jamais).",
               "max_gap": "Mesuré batterie au repos (0 = jamais).",
@@ -369,6 +373,9 @@
       },
       "duree_restante": {
         "name": "Durée jusqu'au niveau visé"
+      },
+      "capacite_mesuree": {
+        "name": "Capacité mesurée"
       }
     }
   },
