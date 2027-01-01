@@ -1007,6 +1007,7 @@ async def full_charge(hass, tracker, freezer, until=100):
 async def test_capacite_mesuree(hass, freezer):
     tracker = await setup(hass, {**OLD, **CAR})
     assert hass.states.get(CAPA).state == "unknown"
+    freezer.tick(60)  # horloge figée : sans cela, ce relevé aurait la même heure que le premier
     await put(hass, SOC, 30, "%")
     await full_charge(hass, tracker, freezer)
     state = hass.states.get(CAPA)
@@ -1019,6 +1020,7 @@ async def test_capacite_mesuree(hass, freezer):
 async def test_capacite_en_deux_fois_avec_redemarrage(hass, freezer):
     tracker = await setup(hass, {**OLD, **CAR})
     entry = tracker.entry
+    freezer.tick(60)  # horloge figée : sans cela, ce relevé aurait la même heure que le premier
     await put(hass, SOC, 30, "%")
     await full_charge(hass, tracker, freezer, 60)
     assert hass.states.get(CAPA).attributes["running_from"] == 30
@@ -1033,6 +1035,7 @@ async def test_capacite_nettoyee(hass, freezer, hass_storage):
     """Capteur de courant retiré : le capteur et ses mesures partent. Intégration supprimée : tout part."""
     tracker = await setup(hass, {**OLD, **CAR})
     entry = tracker.entry
+    freezer.tick(60)  # horloge figée : sans cela, ce relevé aurait la même heure que le premier
     await put(hass, SOC, 30, "%")
     await full_charge(hass, tracker, freezer)
     data = {k: v for k, v in entry.data.items() if k != "vehicle_current"}
