@@ -1,7 +1,7 @@
 # 🔌 Suivi de recharge VE — Home Assistant
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/)
-![Version](https://img.shields.io/badge/version-1.8.0-blue)
+![Version](https://img.shields.io/badge/version-1.10.0-blue)
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.1%2B-41BDF5)
 
 🇫🇷 Français · 🇬🇧 [English](README.en.md)
